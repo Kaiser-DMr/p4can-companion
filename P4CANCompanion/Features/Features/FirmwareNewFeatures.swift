@@ -1431,6 +1431,23 @@ struct LightingFeaturesView: View {
         return includeManual ? [0] + base : base
     }
     @State private var halfDraft: Double?
+
+    // 转向灯氛围灯闪烁（baicyber amb11 起）。滑条拖动期间只改本地草稿，松手再写固件。
+    private var hasAmbient: Bool { object["ambientBlink"] != nil }
+    private var ambientOn: Bool { object["ambientBlink"]?.boolValue ?? false }
+    private var ambientPreset: Int { Int(object["ambientPreset"]?.intValue ?? 5) }
+    private var ambientMode: Int { Int(object["ambientMode"]?.intValue ?? 0) }
+    private var ambientColor2: Int { Int(object["ambientColor2"]?.intValue ?? 0) }
+    @State private var ambientHiDraft: Double?
+    @State private var ambientLoDraft: Double?
+    @State private var ambientRateDraft: Double?
+
+    /// 7 个预设色：固件网页里抓包实测的 0x679 RGB，序号 1–7 即 `ambientPreset`。
+    private static let ambientColors: [(zh: String, en: String, r: Double, g: Double, b: Double)] = [
+        ("暖白", "Warm white", 255, 255, 255), ("蓝", "Blue", 0, 43, 255), ("紫", "Purple", 143, 57, 255),
+        ("品红", "Magenta", 255, 53, 195), ("红", "Red", 255, 0, 0), ("橙", "Orange", 255, 164, 0),
+        ("薄荷绿", "Mint", 84, 255, 160),
+    ]
     private var rearFogRunning: Bool {
         object["rearFogStrobeRunning"]?.boolValue ?? object["fogRunning"]?.boolValue ?? false
     }
@@ -1453,6 +1470,7 @@ struct LightingFeaturesView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         List {
             if unavailable {
                 Section {
@@ -1491,6 +1509,10 @@ struct LightingFeaturesView: View {
 
             if hasGestureConfig {
                 strobeSettingsSection
+            }
+
+            if hasAmbient {
+                ambientSection.id("ambient")
             }
 
             Section {
@@ -1537,6 +1559,15 @@ struct LightingFeaturesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { ToastOverlay() }
         .task { await poll() }
+        #if DEBUG
+        // 本地联调：SIMCTL_CHILD_P4CAN_LIGHTING_SCROLL=ambient 打开后滚到氛围灯分区
+        .task {
+            guard let anchor = ProcessInfo.processInfo.environment["P4CAN_LIGHTING_SCROLL"] else { return }
+            try? await Task.sleep(for: .seconds(2))
+            proxy.scrollTo(anchor, anchor: .top)
+        }
+        #endif
+        }
     }
 
     private var strobeHelpText: String {
@@ -1626,6 +1657,104 @@ struct LightingFeaturesView: View {
         }
     }
 
+    @ViewBuilder private var ambientSection: some View {
+        Section {
+            Toggle(L10n.t("转向灯氛围灯闪烁", "Turn-signal ambient flash"),
+                   isOn: Binding(get: { ambientOn }, set: { value in
+                       Task { await update("ambientBlink", value ? "1" : "0") }
+                   }))
+                .disabled(busy || unavailable)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.t("闪烁颜色", "Flash colour")).font(.subheadline)
+                HStack(spacing: 10) {
+                    ForEach(Array(Self.ambientColors.enumerated()), id: \.offset) { index, color in
+                        let preset = index + 1
+                        let selected = preset == ambientPreset
+                        Button {
+                            Task { await update("ambientPreset", String(preset)) }
+                        } label: {
+                            Circle()
+                                .fill(Color(red: color.r / 255, green: color.g / 255, blue: color.b / 255))
+                                .frame(width: 30, height: 30)
+                                .overlay(Circle().strokeBorder(Color.primary.opacity(selected ? 0.9 : 0.15),
+                                                               lineWidth: selected ? 3 : 1))
+                                .padding(2)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.t(color.zh, color.en))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                // 还没收到车机的 0x679 颜色帧时改不了颜色（固件需要它做模板）。
+                .disabled(busy || !ambientOn || object["ambientTemplate"]?.boolValue != true)
+                .opacity(ambientOn ? 1 : 0.4)
+            }
+            .padding(.vertical, 2)
+
+            Picker(L10n.t("闪烁方式", "Flash mode"), selection: Binding(
+                get: { ambientMode },
+                set: { value in Task { await update("ambientMode", String(value)) } }
+            )) {
+                Text(L10n.t("呼吸（单色）", "Breath (single colour)")).tag(0)
+                Text(L10n.t("双色交替", "Alternate two colours")).tag(1)
+            }
+            .disabled(busy || !ambientOn)
+
+            if ambientMode == 1 {
+                Picker(L10n.t("第二种颜色", "Colour 2"), selection: Binding(
+                    get: { ambientColor2 },
+                    set: { value in Task { await update("ambientColor2", String(value)) } }
+                )) {
+                    Text(L10n.t("跟随车机当前颜色", "Car's current colour")).tag(0)
+                    ForEach(Array(Self.ambientColors.enumerated()), id: \.offset) { index, color in
+                        Text(L10n.t(color.zh, color.en)).tag(index + 1)
+                    }
+                }
+                .disabled(busy || !ambientOn)
+            }
+
+            ambientSlider(L10n.t("最亮", "Peak brightness"), key: "ambientHi", range: 32...255,
+                          fallback: 255, draft: $ambientHiDraft) { "\(Int(($0 / 255 * 100).rounded()))%" }
+            ambientSlider(L10n.t("最暗", "Low brightness"), key: "ambientLo", range: 0...128,
+                          fallback: 0, draft: $ambientLoDraft) { "\(Int(($0 / 255 * 100).rounded()))%" }
+            ambientSlider(L10n.t("闪烁速度", "Speed"), key: "ambientRate", range: 20...200, step: 10,
+                          fallback: 100, draft: $ambientRateDraft) { value in
+                Int(value) == 100 ? L10n.t("跟随转向灯", "Follow indicator") : String(format: "%.1f×", value / 100)
+            }
+        } header: {
+            Text(L10n.t("氛围灯", "Ambient light"))
+        } footer: {
+            Text(L10n.t("打转向灯时氛围灯跟着闪，转向灯一停就恢复车机原来的颜色。需要车机发出 0x679 颜色帧。",
+                        "The ambient light flashes with the indicator and returns to the car's colour when it stops. Needs the stock 0x679 colour frame."))
+        }
+    }
+
+    private func ambientSlider(_ title: String, key: String, range: ClosedRange<Double>, step: Double = 1,
+                               fallback: Double, draft: Binding<Double?>,
+                               format: @escaping (Double) -> String) -> some View {
+        let value = draft.wrappedValue ?? Double(object[key]?.intValue ?? Int64(fallback))
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(format(value))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            Slider(value: Binding(get: { min(max(value, range.lowerBound), range.upperBound) },
+                                  set: { draft.wrappedValue = $0 }),
+                   in: range, step: step) { editing in
+                guard !editing, let final = draft.wrappedValue else { return }
+                Task {
+                    await update(key, String(Int(final)))
+                    draft.wrappedValue = nil
+                }
+            }
+        }
+        .disabled(busy || !ambientOn)
+    }
+
     private var rearFogText: String {
         guard rearFogRunning else { return "—" }
         if let edge = object["fogEdge"]?.intValue {
@@ -1636,8 +1765,19 @@ struct LightingFeaturesView: View {
         return L10n.t("运行中", "Running")
     }
 
+    private var ambientStatusRows: [(String, String)] {
+        guard hasAmbient, ambientOn else { return [] }
+        var state = object["ambientActive"]?.boolValue == true ? L10n.t("闪烁中", "Flashing") : L10n.t("待机", "Standby")
+        if object["ambientTemplate"]?.boolValue != true { state += L10n.t(" · 等 0x679 取色", " · waiting for 0x679") }
+        var rows = [(L10n.t("氛围灯", "Ambient"), state)]
+        if let fail = object["ambientTxFail"]?.intValue, fail > 0 {
+            rows.append((L10n.t("氛围丢帧", "Ambient dropped"), "\(fail)"))
+        }
+        return rows
+    }
+
     private var gestureStatusRows: [(String, String)] {
-        guard hasGestureConfig else { return [] }
+        guard hasGestureConfig else { return ambientStatusRows }
         var rows: [(String, String)] = [
             (L10n.t("输入", "Input"), usesWheelButton ? L10n.t("方向盘远光按钮", "Wheel high-beam button") : L10n.t("左拨杆", "Left stalk")),
         ]
@@ -1645,7 +1785,7 @@ struct LightingFeaturesView: View {
             // 三连按之后这个数必须涨；不涨说明手势没进来，涨了不亮说明车没认注入。
             rows.append((L10n.t("0x3C2 注入", "0x3C2 injected"), "\(object["high3c2Tx"]?.intValue ?? 0)"))
         }
-        return rows
+        return rows + ambientStatusRows
     }
 
     private func update(_ key: String, _ value: String) async {
@@ -1701,7 +1841,7 @@ struct FeifanNoRebootView: View {
                     (L10n.t("车端 0x331", "Stock 0x331"), "\(eapNr["stockRx"]?.intValue ?? 0)"),
                     (L10n.t("补发 成功 / 失败", "Replay ok / fail"),
                      "\(eapNr["replayOk"]?.intValue ?? 0) / \(eapNr["replayFail"]?.intValue ?? 0)"),
-                ])
+                ] + diagnosticRows)
             }
         }
         .listStyle(.insetGrouped)
@@ -1712,6 +1852,24 @@ struct FeifanNoRebootView: View {
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { ToastOverlay() }
         .task { await poll() }
+    }
+
+    /// chiptemp 版起新增的诊断：唤醒重开窗次数、读改重发（回显）计数与连续漏拍。
+    /// 连续漏拍到 3 基本就对应一次车机重启，所以单独标出来。旧固件没有这些字段时整段省略。
+    private var diagnosticRows: [(String, String)] {
+        var rows: [(String, String)] = []
+        if let wake = eapNr["wakeRearms"]?.intValue {
+            rows.append((L10n.t("唤醒重开", "Wake re-arms"), "\(wake)"))
+        }
+        if let echo = eapNr["echoOk"]?.intValue {
+            let miss = eapNr["echoMissStreak"]?.intValue ?? 0
+            let missText = miss > 0 ? L10n.t(" · 连续漏拍 \(miss)", " · \(miss) missed in a row") : ""
+            rows.append((L10n.t("回显", "Echo"), "\(echo)" + missText))
+        }
+        if let err = eapNr["lastErrName"]?.stringValue, !err.isEmpty, err != "other" {
+            rows.append((L10n.t("最近错误", "Last error"), err))
+        }
+        return rows
     }
 
     private func set(_ value: Bool) async {

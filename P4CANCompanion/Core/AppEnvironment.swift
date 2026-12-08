@@ -96,6 +96,13 @@ final class AppEnvironment {
     private(set) var fsdSupported: Bool?
     private(set) var r79TimingSupported: Bool?
     private(set) var serviceModeSupported: Bool?
+    /// 板子芯片温度接口是否存在；nil = 未探测。
+    private(set) var chipTempSupported: Bool?
+    /// baicyber：Wi-Fi 中继 / 电源接口、独立抓包接口是否存在。
+    private(set) var wifiUplinkSupported: Bool?
+    private(set) var captureSupported: Bool?
+    /// 最近一次读到的芯片温度（°C）。固件回 `seen=false`（传感器没起来）时为 nil。
+    private(set) var chipTempC: Double?
     /// 固件是否带 v3.35.6 功能（Developer Test / 召唤版本）。
     private(set) var v356Supported: Bool?
     /// 固件是否支持网页语言切换（3.35.5 起；3.35.8 仍保留，独立探测）。
@@ -466,6 +473,10 @@ final class AppEnvironment {
         fsdSupported = nil
         r79TimingSupported = nil
         serviceModeSupported = nil
+        chipTempSupported = nil
+        chipTempC = nil
+        wifiUplinkSupported = nil
+        captureSupported = nil
         v356Supported = nil
         dashboardLanguageSupported = nil
         // 探测时间也要清空，否则新设备要等 60 s 冷却才会被探测，期间新版功能入口全部隐藏。
@@ -534,6 +545,10 @@ final class AppEnvironment {
             ? try? await currentClient.get(P4Route.dasStats) : nil
         async let nagConfigTask: P4JSON? = includeMeta
             ? try? await currentClient.get(P4Route.nagConfig) : nil
+        // 芯片温度只在确认有接口后随元数据一起读（约 4 s 一次），没有接口的固件不多打请求。
+        let wantsChipTemp = includeMeta && chipTempSupported == true
+        async let chipTempTask: P4JSON? = wantsChipTemp
+            ? try? await currentClient.get(P4Route.systemChipTemp) : nil
 
         let snapshot = await snapshotTask
         let profile = await profileTask
@@ -544,6 +559,7 @@ final class AppEnvironment {
         let system = await systemTask
         let das = await dasTask
         let nagCfg = await nagConfigTask
+        let chipTemp = await chipTempTask
         guard isCurrent(currentClient) else { return }
 
         if let snapshot {
@@ -583,6 +599,15 @@ final class AppEnvironment {
                 await probeCapability(\.feifanSupported, path: P4Route.feifanStatus, using: currentClient)
                 await probeCapability(\.v356Supported, path: P4Route.developerTestStats, using: currentClient)
                 await probeCapability(\.dashboardLanguageSupported, path: P4Route.dashboardLanguage, using: currentClient)
+                await probeCapability(\.wifiUplinkSupported, path: P4Route.wifiUplink, using: currentClient)
+                await probeCapability(\.captureSupported, path: P4Route.captureStatus, using: currentClient)
+                let hadChipTemp = chipTempSupported == true
+                await probeCapability(\.chipTempSupported, path: P4Route.systemChipTemp, using: currentClient)
+                // 刚探测到接口时立即读一次，不等下一个元数据轮次。
+                if !hadChipTemp, chipTempSupported == true,
+                   let first = try? await currentClient.get(P4Route.systemChipTemp) {
+                    applyChipTemp(first)
+                }
             }
         }
         guard isCurrent(currentClient) else { return }
@@ -596,6 +621,7 @@ final class AppEnvironment {
         if let system { setIfChanged(\.systemStats, system) }
         if let das { setIfChanged(\.dasStats, das) }
         if let nagCfg { setIfChanged(\.nagConfig, nagCfg) }
+        if let chipTemp { applyChipTemp(chipTemp) }
 
         // 实时活动等 phase / 缓存标记更新后再推：否则首拍时还是「连接中 + 缓存」，
         // 会被当成离线把总线标红，或用缓存数据创建活动。
@@ -818,6 +844,14 @@ final class AppEnvironment {
 
     /// 用代表接口探测固件能力：200 → true，404 → false；
     /// 离线、超时或地址已切换 → nil（保持未知，不能把“没连上”当成“不支持”）。
+    /// 固件约定：`seen == true` 才有有效读数；传感器初始化失败时 `seen=false`，显示「—」。
+    private func applyChipTemp(_ json: P4JSON) {
+        let object = json.objectValue ?? [:]
+        let value = object["seen"]?.boolValue == true ? object["chipTempC"]?.doubleValue : nil
+        let rounded = value.map { ($0 * 10).rounded() / 10 }
+        setIfChanged(\.chipTempC, rounded.flatMap { $0.isFinite ? $0 : nil })
+    }
+
     private func probeEndpoint(_ path: String, using client: P4APIClient) async -> Bool? {
         do {
             _ = try await client.get(path)

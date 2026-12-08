@@ -326,8 +326,31 @@ private struct DashboardHeroChips: View {
             StatusChip(text: "\(L10n.t("蓝牙", "BT")) \(DashboardBluetooth.text(environment.s3xyStats))",
                        systemImage: "dot.radiowaves.left.and.right",
                        tone: DashboardBluetooth.tone(environment.s3xyStats))
+            // 板子芯片温度：只有固件提供该接口时显示，避免在官方固件上留一颗永远「—」的胶囊。
+            if environment.chipTempSupported == true {
+                StatusChip(text: L10n.t("芯片 ", "Chip ") + DashboardChipTemp.text(environment.chipTempC),
+                           systemImage: "thermometer.medium",
+                           tone: DashboardChipTemp.tone(environment.chipTempC))
+                    .accessibilityLabel(L10n.t("板子芯片温度 ", "Board chip temperature ")
+                                        + DashboardChipTemp.text(environment.chipTempC))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// ESP32-P4 结温：手册工作上限约 105 °C，车内夏季曝晒 70 °C 以上就该留意。
+enum DashboardChipTemp {
+    static func text(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return String(format: "%.1f °C", value)
+    }
+
+    static func tone(_ value: Double?) -> P4Tone {
+        guard let value else { return .neutral }
+        if value >= 85 { return .err }
+        if value >= 70 { return .warn }
+        return .ok
     }
 }
 

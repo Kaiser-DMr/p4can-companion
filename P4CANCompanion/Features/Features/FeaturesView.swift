@@ -61,6 +61,10 @@ struct FeaturesView: View {
                 return environment.v356Supported == true
             }
             if module.id == "preheat" { return environment.newFeaturesSupported == true }
+            // baicyber 专有：座椅、无限距离召唤都挂在 /api/feifan/status 上。
+            if module.id == "seat" || module.id == "unlimitedSummon" {
+                return environment.feifanSupported == true
+            }
             // 逐个按接口判断：baicyber v3.29.3 分支有 SmartShift，没有 FSD 与 R79 计时。
             // 尚未探测（nil）时沿用整组判定，避免刚连上时入口先消失再出现。
             if module.id == "smartShift" {
@@ -350,6 +354,8 @@ struct FeaturesView: View {
         case "smartShift": SmartShiftView()
         case "r79Timing": R79TimingView()
         case "lighting": LightingFeaturesView()
+        case "seat": SeatControlView()
+        case "unlimitedSummon": UnlimitedSummonView()
         case "devTest": DeveloperTestView()
         case "summonVersion": SummonVersionView()
         case "modeh": ModeHView()

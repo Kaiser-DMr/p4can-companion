@@ -67,6 +67,10 @@ struct WirelessView: View {
             }
 
             wifiSection
+
+            if environment.wifiUplinkSupported == true {
+                WifiRelayPowerSections()
+            }
         }
         .listStyle(.insetGrouped)
         .p4ListStyle()

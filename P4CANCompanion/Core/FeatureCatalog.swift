@@ -417,6 +417,18 @@ FeatureModule(
             controls: []
         ),
 FeatureModule(
+            id: "unlimitedSummon",
+            title: "无限距离召唤",
+            summary: "把手机坐标换成车自己的坐标，召唤不受原厂距离限制（baicyber 固件）。",
+            titleEN: "Unlimited Summon",
+            summaryEN: "Replaces the phone position with the car's own so Summon has no factory range limit (baicyber firmware).",
+            icon: "location.circle",
+            section: .driving,
+            statsPath: P4Route.feifanStatus,
+            supportKey: nil,
+            controls: []
+        ),
+FeatureModule(
             id: "tlssc",
             title: "TLSSC 交通灯 / 停车标志",
             summary: "AP 期间注入红绿灯与停车标志控制；高速与 NOA 闸门可按需放行。",
@@ -662,6 +674,18 @@ FeatureModule(
                     )
                 ),
             ]
+        ),
+FeatureModule(
+            id: "seat",
+            title: "座椅调节 / 记忆",
+            summary: "按住方向键调前排座椅，存位 / 回位，副驾上下车自动回位（baicyber 固件）。",
+            titleEN: "Seat Control",
+            summaryEN: "Hold to move the front seats, save / recall positions, passenger auto recall (baicyber firmware).",
+            icon: "carseat.right.fill",
+            section: .body,
+            statsPath: P4Route.feifanStatus,
+            supportKey: nil,
+            controls: []
         ),
 FeatureModule(
             id: "window",

@@ -61,6 +61,7 @@ struct SystemView: View {
                     case "changelog": FirmwareChangelogView()
                     case "service": ServiceModeView()
                     case "feifanNoReboot": FeifanNoRebootView()
+                    case "capture": CaptureView()
                     case "tsl9": TSL9View()
                     case "profile": VehicleProfileChangeView()
                     default: EmptyView()
@@ -364,6 +365,20 @@ private struct SystemSection: View {
             }
             .p4RowTint(P4Palette.gray)
 
+            if environment.chipTempSupported == true {
+                LabeledContent {
+                    Text(DashboardChipTemp.text(environment.chipTempC))
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(DashboardChipTemp.tone(environment.chipTempC) == .ok
+                                         ? Color.secondary : DashboardChipTemp.tone(environment.chipTempC).color)
+                } label: {
+                    Label(L10n.t("芯片温度", "Chip temperature"), systemImage: "thermometer.medium")
+                        .labelStyle(.p4Row)
+                }
+                .p4RowTint(P4Palette.orange)
+            }
+
             if environment.dashboardLanguageSupported == true, environment.deviceFamily != .t2can {
                 NavigationLink {
                     DashboardLanguageView()
@@ -407,6 +422,17 @@ private struct SystemSection: View {
                         subtitle: L10n.t("计数器、启动抓包与系统日志", "Counters, boot capture and system logs"),
                         systemImage: "stethoscope",
                         tint: P4Palette.pink)
+            }
+
+            if environment.captureSupported == true {
+                NavigationLink {
+                    CaptureView()
+                } label: {
+                    IconRow(title: L10n.t("抓包", "Packet Capture"),
+                            subtitle: L10n.t("只读记录收到的 CAN 帧 · 导出 CSV", "Read-only CAN frame log · export CSV"),
+                            systemImage: "waveform.path.ecg.rectangle",
+                            tint: P4Palette.teal)
+                }
             }
 
             NavigationLink {

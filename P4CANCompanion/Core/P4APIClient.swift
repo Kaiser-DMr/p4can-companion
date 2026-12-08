@@ -49,11 +49,25 @@ enum P4Route {
     static let r79TimingStop = "/api/r79/timing/stop"
     static let r79TimingCSV = "/api/r79/timing/csv"
     static let systemCanGpio = "/api/system/can-gpio"
+    /// 板载 ESP32-P4 芯片温度（baicyber v3.29.3-chiptemp 起）：`{seen, chipTempC}`
+    static let systemChipTemp = "/api/system/chip-temp"
     static let lightingStats = "/api/lighting/stats"
     static let lightingUpdate = "/api/lighting/update"
     /// baicyber/P4can-No-Reboot（v3.29.3 分支）：「更多功能」整页与 TLSSC 免重启开关。
     static let feifanStatus = "/api/feifan/status"
     static let feifanConfig = "/api/feifan/config"
+    /// baicyber v3.29.3-cap1 起：前排座椅调节 / 记忆（状态在 feifan/status.seat）
+    static let seatAction = "/api/seat/action"
+    /// baicyber：独立抓包（只读，不发帧）
+    static let captureStatus = "/api/capture/status"
+    static let captureStart = "/api/capture/start"
+    static let captureStop = "/api/capture/stop"
+    static let captureClear = "/api/capture/clear"
+    static let captureFrames = "/api/capture/frames"
+    static let captureCSV = "/api/capture/export.csv"
+    /// baicyber：Wi-Fi 中继（连家里 Wi-Fi）与 Wi-Fi 电源策略
+    static let wifiUplink = "/api/wifi/uplink"
+    static let wifiPower = "/api/wifi/power"
     static let developerTestStats = "/api/developer-test/stats"
     static let developerTestUpdate = "/api/developer-test/update"
     static let dashboardLanguage = "/api/dashboard/language"
