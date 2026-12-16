@@ -902,7 +902,21 @@ struct SmartShiftView: View {
         NumberSpec(key: "parkConfirmDeg", param: "pDeg", label: "P 挡确认角度 (°)", labelEN: "Park confirm angle (°)", range: 1...720),
         NumberSpec(key: "driveReverseConfirmDeg", param: "drDeg", label: "D/R 确认角度 (°)", labelEN: "D/R confirm angle (°)", range: 1...720),
         NumberSpec(key: "obstacleConfirmDeg", param: "obstacleDeg", label: "障碍物确认角度 (°)", labelEN: "Obstacle confirm angle (°)", range: 1...720),
+        // baicyber：每脚刹车最多换几次、P 挡侧面 / 后方判断阈值
+        NumberSpec(key: "shiftLimit", param: "shiftLimit", label: "每脚刹车换挡次数（0 = 不限）", labelEN: "Shifts per brake (0 = no limit)", range: 0...255),
+        NumberSpec(key: "parkSideThresholdCm", param: "parkSideThresholdCm", label: "P 挡侧面障碍阈值 (cm)", labelEN: "Park side threshold (cm)", range: 10...200),
+        NumberSpec(key: "parkRearDeltaCm", param: "parkRearDeltaCm", label: "P 挡后方空旷差值 (cm)", labelEN: "Park rear margin (cm)", range: 50...450),
     ]
+
+    /// 只显示固件实际回报的数值项：官方固件没有 shiftLimit 等，不留一行永远空的输入框。
+    private var visibleNumberSpecs: [NumberSpec] { numberSpecs.filter { config[$0.key] != nil } }
+
+    /// 滚轮方向映射（baicyber）：0 无 / 1 D / 2 R / 3 P / 4 D-R 切换
+    private let scrollMaps: [(key: String, zh: String, en: String)] = [
+        ("scrollLP", "左滚轮上", "Left wheel up"), ("scrollLN", "左滚轮下", "Left wheel down"),
+        ("scrollRP", "右滚轮上", "Right wheel up"), ("scrollRN", "右滚轮下", "Right wheel down"),
+    ]
+    @State private var confirmsBrakeBypass = false
 
     /// baicyber v3.29.3 起：按压右滚轮挂 P（0 关 / 1 单击 / 2 长按 0.6 s）。旧固件没有此字段。
     private var pressParkMode: Int? { config["pressParkMode"]?.intValue.map { Int($0) } }
@@ -953,6 +967,19 @@ struct SmartShiftView: View {
                 }
                 .disabled(!supported || busy)
 
+                if config["brakeBypass"] != nil {
+                    Toggle(isOn: Binding(get: { flag("brakeBypass") }, set: { value in
+                        if value { confirmsBrakeBypass = true } else { Task { await updateFlag("brakeBypass", false) } }
+                    })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.t("跳过刹车确认", "Skip brake confirm"))
+                            Text(L10n.t("危险：不踩刹车也换挡，只在封闭场地测试时打开", "Danger: shifts without a brake press; private ground only"))
+                                .font(.caption).foregroundStyle(.p4Err)
+                        }
+                    }
+                    .disabled(!supported || busy)
+                }
+
                 if let mode = pressParkMode {
                     Picker(L10n.t("右滚轮按压 → P", "Right wheel press → P"), selection: Binding(
                         get: { mode },
@@ -975,8 +1002,10 @@ struct SmartShiftView: View {
                             "Experimental: gear requests are sent only after brake confirmation and the speed, belt and obstacle gates pass."))
             }
 
+            if config["scrollEnabled"] != nil { scrollSection }
+
             Section {
-                ForEach(numberSpecs) { spec in
+                ForEach(visibleNumberSpecs) { spec in
                     HStack {
                         Text(L10n.t(spec.label, spec.labelEN))
                             .font(.subheadline)
@@ -1016,10 +1045,48 @@ struct SmartShiftView: View {
         .contentMargins(.bottom, 28, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(Color.p4Background.ignoresSafeArea())
+        .confirmationDialog(L10n.t("跳过刹车确认？", "Skip brake confirmation?"),
+                            isPresented: $confirmsBrakeBypass, titleVisibility: .visible) {
+            Button(L10n.t("我在封闭场地测试，打开", "Private ground testing. Turn on"), role: .destructive) {
+                Task { await updateFlag("brakeBypass", true) }
+            }
+            Button(L10n.t("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L10n.t("打开后不踩刹车也会换挡，车可能在你没准备好时动起来。", "The car will shift without a brake press and may move before you are ready."))
+        }
         .navigationTitle(L10n.t("SmartShift 自动换挡", "SmartShift"))
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { ToastOverlay() }
         .task { await poll() }
+    }
+
+    @ViewBuilder private var scrollSection: some View {
+        Section {
+            Toggle(L10n.t("滚轮换挡", "Scroll wheel shifting"),
+                   isOn: Binding(get: { flag("scrollEnabled") }, set: { value in Task { await updateFlag("scrollEnabled", value) } }))
+            Toggle(L10n.t("踩过刹车后保持授权", "Keep authorized after brake"),
+                   isOn: Binding(get: { flag("scrollBrakeAuth") }, set: { value in Task { await updateFlag("scrollBrakeAuth", value) } }))
+                .disabled(!flag("scrollEnabled"))
+            ForEach(scrollMaps, id: \.key) { item in
+                Picker(L10n.t(item.zh, item.en), selection: Binding(
+                    get: { Int(config[item.key]?.intValue ?? 0) },
+                    set: { value in Task { await updateValue(item.key, String(value)) } }
+                )) {
+                    Text(L10n.t("无", "None")).tag(0)
+                    Text("D").tag(1)
+                    Text("R").tag(2)
+                    Text("P").tag(3)
+                    Text(L10n.t("D / R 切换", "D / R toggle")).tag(4)
+                }
+                .disabled(!flag("scrollEnabled"))
+            }
+        } header: {
+            Text(L10n.t("滚轮换挡", "Scroll wheel"))
+        } footer: {
+            Text(L10n.t("两个滚轮都能换挡，四个方向分别映射。无拨杆车常用右滚轮上 = D、下 = R。打开「保持授权」后踩过一次刹车，换一次挡或超过车速门限前滚轮都可用。",
+                        "Both wheels can shift; map each direction. On stalkless cars right-up = D and right-down = R is typical. With Keep authorized, one brake press enables the wheel until one shift is done or the speed gate is passed."))
+        }
+        .disabled(!supported || busy)
     }
 
     /// 固件在 `scroll.pressSeen / pressed` 回报右滚轮按键位；一直「无帧」说明这台车不发这一位。

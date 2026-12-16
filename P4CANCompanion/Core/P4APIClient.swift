@@ -68,6 +68,24 @@ enum P4Route {
     /// baicyber：Wi-Fi 中继（连家里 Wi-Fi）与 Wi-Fi 电源策略
     static let wifiUplink = "/api/wifi/uplink"
     static let wifiPower = "/api/wifi/power"
+    /// baicyber v3.29.3-lockfix1：连接密码
+    static let accessStatus = "/api/access/status"
+    static let accessLogin = "/api/access/login"
+    static let accessResume = "/api/access/resume"
+    static let accessChange = "/api/access/change"
+    /// baicyber v3.29.3-lockfix1：系统
+    static let moduleSwitch = "/api/system/module-switch"
+    static let rebootRecord = "/api/system/reboot-record"
+    static let bootDiagnostics = "/api/system/boot-diagnostics"
+    /// baicyber v3.29.3-exp1：实验功能
+    static let doorHazardStats = "/api/door-hazard/stats"
+    static let doorHazardUpdate = "/api/door-hazard/update"
+    static let beltMuteStats = "/api/belt-mute/stats"
+    static let beltMuteUpdate = "/api/belt-mute/update"
+    static let fsdHideStats = "/api/fsd-hide/stats"
+    static let fsdHideUpdate = "/api/fsd-hide/update"
+    static let wheelHeatStats = "/api/wheel-heat/stats"
+    static let wheelHeatConfig = "/api/wheel-heat/config"
     static let developerTestStats = "/api/developer-test/stats"
     static let developerTestUpdate = "/api/developer-test/update"
     static let dashboardLanguage = "/api/dashboard/language"
@@ -205,6 +223,9 @@ final class P4APIClient: Sendable {
 
     let baseURL: URL
     private let session: URLSession
+    /// 连接密码会话（`p4_session` cookie 的值）。登录 / 续会话成功后写入，每个请求显式带上：
+    /// OTA 上传走独立的 ephemeral 会话，共享 cookie 存储带不过去。
+    private let sessionCookie = P4SessionCookie()
 
     /// 单次 JSON 响应上限（防止异常/恶意端点把内存打满）。
     private static let maxJSONBytes = 4 * 1024 * 1024
@@ -214,7 +235,7 @@ final class P4APIClient: Sendable {
     static let maxFirmwareBytes = 8 * 1024 * 1024
     /// 日志里需要打码的 query 参数。
     private static let sensitiveQueryKeys: Set<String> = [
-        "password", "passwd", "pass", "psk", "token", "secret", "api_key", "apikey",
+        "password", "passwd", "pass", "psk", "token", "secret", "api_key", "apikey", "current",
     ]
 
     init(host: String) {
@@ -244,6 +265,10 @@ final class P4APIClient: Sendable {
         // 状态接口必须实时：禁用 URL 缓存，避免读到旧快照（与网页不同步）。
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
+        // 会话 cookie 由 sessionCookie 手动管理：不同设备地址之间不能串用。
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpCookieStorage = nil
         // 设备只应是被配置的那台 P4-CAN：拒绝任何 3xx 跳转，避免被热点/ARP 欺骗带到外网。
         self.session = URLSession(
             configuration: configuration,
@@ -322,6 +347,30 @@ final class P4APIClient: Sendable {
         return try Self.interpret(data: data, response: response, path: resolved)
     }
 
+    /// POST `application/x-www-form-urlencoded`：`/api/access/*` 只读 body 里的参数。
+    @discardableResult
+    func postForm(_ path: String, form: [P4Param]) async throws -> P4JSON {
+        let resolved = DeviceRoute.resolve(path)
+        var request = URLRequest(url: url(for: resolved))
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var components = URLComponents()
+        components.queryItems = form.map { URLQueryItem(name: $0.key, value: $0.value) }
+        // URLComponents 不转义 `+`，表单里 `+` 会被当成空格：手动补上。
+        let body = (components.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B")
+        request.httpBody = Data(body.utf8)
+        let (data, response) = try await execute(request, path: resolved, query: form)
+        try Self.checkSize(data, limit: Self.maxJSONBytes, label: L10n.t("响应", "Response"))
+        return try Self.interpret(data: data, response: response, path: resolved)
+    }
+
+    /// 已登录会话：有 cookie 就算（是否仍有效以接口结果为准）。
+    var hasSession: Bool { sessionCookie.value != nil }
+
+    /// 退出 / 切换设备时丢弃会话。
+    func clearSession() { sessionCookie.set(nil) }
+
     /// 下载原始数据（CSV 日志等）。
     func downloadData(_ path: String) async throws -> Data {
         let resolved = DeviceRoute.resolve(path)
@@ -365,6 +414,7 @@ final class P4APIClient: Sendable {
         var request = URLRequest(url: url(for: P4Route.otaUpload))
         request.httpMethod = "POST"
         request.timeoutInterval = 900
+        sessionCookie.apply(to: &request)
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         // ESP32 WebServer 不支持分块传输：显式给出长度，避免中间设备改写为 chunked。
         request.setValue("close", forHTTPHeaderField: "Connection")
@@ -435,8 +485,11 @@ final class P4APIClient: Sendable {
         let started = Date()
         let method = request.httpMethod ?? "GET"
         let queryText = Self.redactedQuery(query)
+        var request = request
+        sessionCookie.apply(to: &request)
         do {
             let (data, response) = try await session.data(for: request)
+            sessionCookie.capture(from: response)
             let ms = Int(Date().timeIntervalSince(started) * 1000)
             NetworkLog.shared.append(
                 NetworkLogEntry(
@@ -565,6 +618,39 @@ struct P4UploadInterrupted: Error, CustomStringConvertible {
 ///
 /// 单独一条 session 的原因：上传镜像需要 15 分钟级超时，而状态轮询要求 8 秒级超时，
 /// 混用会让弱网下的上传被状态请求的超时策略拖死。
+/// `p4_session` 会话 cookie。只认这一个名字，值为空或 Max-Age=0 视为退出。
+final class P4SessionCookie: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: String?
+
+    var value: String? {
+        lock.lock(); defer { lock.unlock() }
+        return stored
+    }
+
+    func set(_ value: String?) {
+        lock.lock(); stored = value; lock.unlock()
+    }
+
+    func apply(to request: inout URLRequest) {
+        guard let value else { return }
+        request.setValue("p4_session=\(value)", forHTTPHeaderField: "Cookie")
+    }
+
+    func capture(from response: URLResponse) {
+        guard let http = response as? HTTPURLResponse,
+              let header = http.value(forHTTPHeaderField: "Set-Cookie") else { return }
+        // 固件只会下发一个 cookie：`p4_session=<token>; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200`
+        for part in header.split(separator: ",") {
+            let fields = part.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard let first = fields.first, first.hasPrefix("p4_session=") else { continue }
+            let token = String(first.dropFirst("p4_session=".count))
+            let expired = fields.contains { $0.lowercased() == "max-age=0" }
+            set(token.isEmpty || expired ? nil : token)
+        }
+    }
+}
+
 final class P4FirmwareUploader: NSObject, @unchecked Sendable {
     private let lock = NSLock()
     private var session: URLSession?

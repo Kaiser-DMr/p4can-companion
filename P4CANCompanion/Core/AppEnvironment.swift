@@ -100,6 +100,20 @@ final class AppEnvironment {
     private(set) var chipTempSupported: Bool?
     /// baicyber：Wi-Fi 中继 / 电源接口、独立抓包接口是否存在。
     private(set) var wifiUplinkSupported: Bool?
+    /// 连接密码状态（baicyber lockfix1 起）。nil = 固件没有这套接口。
+    private(set) var accessStatus: P4AccessStatus?
+    private(set) var accessSupported: Bool?
+    /// 需要用户输入连接密码：自动续会话失败后置 true，根视图据此弹登录。
+    var needsAccessLogin = false
+    /// 正在续会话：避免多个 401 同时触发多次登录。
+    private var accessResuming = false
+    /// baicyber lockfix1：模块总开关、重启记录、实验功能接口是否存在。
+    private(set) var moduleSwitchSupported: Bool?
+    private(set) var rebootRecordSupported: Bool?
+    private(set) var doorHazardSupported: Bool?
+    private(set) var beltMuteSupported: Bool?
+    private(set) var fsdHideSupported: Bool?
+    private(set) var wheelHeatSupported: Bool?
     private(set) var captureSupported: Bool?
     /// 最近一次读到的芯片温度（°C）。固件回 `seen=false`（传感器没起来）时为 nil。
     private(set) var chipTempC: Double?
@@ -477,6 +491,15 @@ final class AppEnvironment {
         chipTempC = nil
         wifiUplinkSupported = nil
         captureSupported = nil
+        accessStatus = nil
+        accessSupported = nil
+        needsAccessLogin = false
+        moduleSwitchSupported = nil
+        rebootRecordSupported = nil
+        doorHazardSupported = nil
+        beltMuteSupported = nil
+        fsdHideSupported = nil
+        wheelHeatSupported = nil
         v356Supported = nil
         dashboardLanguageSupported = nil
         // 探测时间也要清空，否则新设备要等 60 s 冷却才会被探测，期间新版功能入口全部隐藏。
@@ -601,6 +624,18 @@ final class AppEnvironment {
                 await probeCapability(\.dashboardLanguageSupported, path: P4Route.dashboardLanguage, using: currentClient)
                 await probeCapability(\.wifiUplinkSupported, path: P4Route.wifiUplink, using: currentClient)
                 await probeCapability(\.captureSupported, path: P4Route.captureStatus, using: currentClient)
+                // 连接密码接口：只探测一次是否存在，官方固件上不再每轮多打一个 404。
+                await probeCapability(\.accessSupported, path: P4Route.accessStatus, using: currentClient)
+                if accessSupported == true, accessStatus == nil || tick % 16 == 1,
+                   let status = await fetchAccessStatus(using: currentClient), isCurrent(currentClient) {
+                    setIfChanged(\.accessStatus, status)
+                }
+                await probeCapability(\.moduleSwitchSupported, path: P4Route.moduleSwitch, using: currentClient)
+                await probeCapability(\.rebootRecordSupported, path: P4Route.bootDiagnostics, using: currentClient)
+                await probeCapability(\.doorHazardSupported, path: P4Route.doorHazardStats, using: currentClient)
+                await probeCapability(\.beltMuteSupported, path: P4Route.beltMuteStats, using: currentClient)
+                await probeCapability(\.fsdHideSupported, path: P4Route.fsdHideStats, using: currentClient)
+                await probeCapability(\.wheelHeatSupported, path: P4Route.wheelHeatStats, using: currentClient)
                 let hadChipTemp = chipTempSupported == true
                 await probeCapability(\.chipTempSupported, path: P4Route.systemChipTemp, using: currentClient)
                 // 刚探测到接口时立即读一次，不等下一个元数据轮次。
@@ -658,6 +693,9 @@ final class AppEnvironment {
             }
             #endif
         } else {
+            // 设了连接密码的板子对所有接口回 401：先用钥匙串里的 token / 密码静默续会话，
+            // 续不上再请用户输入，而不是显示成「连不上设备」。
+            if await handleAuthIfNeeded(using: currentClient) { return }
             let reason = await Self.probeReason(client: currentClient)
             guard isCurrent(currentClient) else { return }
             setIfChanged(\.phase, .offline(reason: reason))
@@ -1263,6 +1301,88 @@ final class AppEnvironment {
         return try await client.get(full)
     }
 
+    // MARK: - 连接密码
+
+    /// 读 `/api/access/status`；固件没有这个接口时返回 nil。
+    private func fetchAccessStatus(using client: P4APIClient) async -> P4AccessStatus? {
+        guard let json = try? await client.get(P4Route.accessStatus).objectValue else { return nil }
+        guard json["configured"] != nil else { return nil }
+        return P4AccessStatus(configured: json["configured"]?.boolValue ?? false,
+                              authorized: json["authorized"]?.boolValue ?? false,
+                              board: json["board"]?.stringValue ?? host)
+    }
+
+    /// 快照拿不到时检查是不是连接密码挡住了。处理了（已续上或已请求登录）返回 true。
+    private func handleAuthIfNeeded(using client: P4APIClient) async -> Bool {
+        guard !accessResuming, let status = await fetchAccessStatus(using: client), isCurrent(client) else { return false }
+        setIfChanged(\.accessStatus, status)
+        guard status.needsLogin else { return false }
+        accessResuming = true
+        defer { accessResuming = false }
+        if await resumeAccess(board: status.board, using: client) {
+            needsAccessLogin = false
+            return true
+        }
+        if !needsAccessLogin { needsAccessLogin = true }
+        setIfChanged(\.phase, .offline(reason: L10n.t("这台 P4-CAN 设了连接密码，请输入后继续", "This P4-CAN has a connection password. Enter it to continue.")))
+        return true
+    }
+
+    /// 先用上次的 token 续会话，不行再用保存的密码登录。
+    private func resumeAccess(board: String, using client: P4APIClient) async -> Bool {
+        if let token = P4AccessStore.token(board: board),
+           (try? await client.postForm(P4Route.accessResume, form: [P4Param("token", token)])) != nil,
+           client.hasSession {
+            return true
+        }
+        if let password = P4AccessStore.password(board: board) {
+            return (try? await login(password: password, remember: true, using: client)) == true
+        }
+        #if DEBUG
+        // 本地联调：SIMCTL_CHILD_P4CAN_ACCESS_PASSWORD=… 走同一条登录路径（模拟器无法直接输入）
+        if let password = ProcessInfo.processInfo.environment["P4CAN_ACCESS_PASSWORD"] {
+            return (try? await login(password: password, remember: false, using: client)) == true
+        }
+        #endif
+        return false
+    }
+
+    /// 用密码登录；成功后把 token（和可选的密码）存进钥匙串。
+    @discardableResult
+    func login(password: String, remember: Bool) async throws -> Bool {
+        try await login(password: password, remember: remember, using: client)
+    }
+
+    private func login(password: String, remember: Bool, using client: P4APIClient) async throws -> Bool {
+        let reply = try await client.postForm(P4Route.accessLogin, form: [P4Param("password", password)])
+        let board = accessStatus?.board ?? host
+        let token = reply.objectValue?["token"]?.stringValue
+        P4AccessStore.save(password: remember ? password : nil, token: token, board: board)
+        if let status = await fetchAccessStatus(using: client) { setIfChanged(\.accessStatus, status) }
+        needsAccessLogin = false
+        Task { await refreshOnce() }
+        return true
+    }
+
+    /// 设置 / 修改 / 清空连接密码。`newPassword` 为空 = 清空（固件要求在板子自身热点上操作）。
+    func changeAccessPassword(current: String, newPassword: String) async throws {
+        _ = try await client.postForm(P4Route.accessChange,
+                                      form: [P4Param("current", current), P4Param("password", newPassword)])
+        let board = accessStatus?.board ?? host
+        if newPassword.isEmpty {
+            P4AccessStore.clear(board: board)
+        } else {
+            P4AccessStore.save(password: newPassword, token: nil, board: board)
+            _ = try? await login(password: newPassword, remember: true, using: client)
+        }
+        if let status = await fetchAccessStatus(using: client) { setIfChanged(\.accessStatus, status) }
+    }
+
+    /// 读一次连接密码状态（设置页打开时用）。
+    func refreshAccessStatus() async {
+        if let status = await fetchAccessStatus(using: client) { setIfChanged(\.accessStatus, status) }
+    }
+
     private static func probeReason(client: P4APIClient) async -> String {
         do {
             _ = try await client.get(P4Route.systemStats)
@@ -1630,6 +1750,15 @@ final class AppEnvironment {
 
     /// 高频固件错误常量的中文释义（与 `web_api.h` 的 `send(4xx, ...)` 对齐）。
     private static let deviceErrorText: [String: String] = [
+        "auth-required": "这台 P4-CAN 设了连接密码，请先输入",
+        "invalid-password": "连接密码不正确",
+        "invalid-token": "登录已过期，请重新输入连接密码",
+        "try-later": "尝试太频繁，等 2 秒再试",
+        "token-failed": "设备签发会话失败，请重试",
+        "token-save-failed": "设备签发会话失败，请重试",
+        "password-save-failed": "设备保存密码失败，请重试",
+        "setup-on-device-hotspot": "首次设置或清空密码需要连在板子自己的热点上操作",
+        "origin": "请求来源被设备拒绝",
         "ALREADY_ACTIVE": "上一次操作还没结束，请先停止或等它完成",
         "NO_FRAME": "还没收到整车对应报文：车辆需上电，相关总线在线",
         "SOURCE_MISMATCH": "触发入口与配置不一致：请到「蓝牙」页确认 S3XY 按键设置",

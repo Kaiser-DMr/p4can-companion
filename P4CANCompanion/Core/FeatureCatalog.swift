@@ -688,6 +688,18 @@ FeatureModule(
             controls: []
         ),
 FeatureModule(
+            id: "experimental",
+            title: "实验功能",
+            summary: "开门自动双闪、分座位安全带提醒、FSD 界面 / 权益、方向盘加热、D 挡性能模式（baicyber 固件）。",
+            titleEN: "Experimental",
+            summaryEN: "Door hazards, per-seat belt reminder, FSD UI / entitlement, wheel heat, auto Performance on D (baicyber firmware).",
+            icon: "flask.fill",
+            section: .advanced,
+            statsPath: P4Route.feifanStatus,
+            supportKey: nil,
+            controls: []
+        ),
+FeatureModule(
             id: "window",
             title: "主驾车窗一键开",
             summary: "仅 Model YL（三电机）配置可用，需车辆静止；抓取并复用原厂车窗指令。",

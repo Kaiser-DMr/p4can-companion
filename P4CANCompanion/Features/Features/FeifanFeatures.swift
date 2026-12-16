@@ -49,7 +49,12 @@ struct SeatControlView: View {
     /// 0x4F3 里左右各占 8 个位：主驾 2/3/6/7 + 10/11/14/15，副驾 0/1/4/5 + 8/9/12/13（与固件网页一致）。
     enum Axis: String, CaseIterable, Identifiable {
         case trackF, trackB, backF, backB, liftUp, liftDown, tiltUp, tiltDown
+        // 腰托（baicyber exp1）：0x4F3 byte2，按 uint32 bit16..23 传给固件，同样走 action=move
+        case lumbarUp, lumbarDown, lumbarOut, lumbarIn
         var id: String { rawValue }
+
+        static let seatAxes: [Axis] = [.trackF, .trackB, .backF, .backB, .liftUp, .liftDown, .tiltUp, .tiltDown]
+        static let lumbarAxes: [Axis] = [.lumbarUp, .lumbarDown, .lumbarOut, .lumbarIn]
 
         func mask(_ side: Side) -> Int {
             switch (self, side) {
@@ -69,6 +74,15 @@ struct SeatControlView: View {
             case (.tiltDown, .passenger): return 0x200
             case (.liftUp, .passenger): return 0x1000
             case (.liftDown, .passenger): return 0x2000
+            // 主驾 up 0x01 / down 0x02 / in 0x10 / out 0x20（<<16），副驾整体再 <<2
+            case (.lumbarUp, .driver): return 0x10000
+            case (.lumbarDown, .driver): return 0x20000
+            case (.lumbarIn, .driver): return 0x100000
+            case (.lumbarOut, .driver): return 0x200000
+            case (.lumbarUp, .passenger): return 0x40000
+            case (.lumbarDown, .passenger): return 0x80000
+            case (.lumbarIn, .passenger): return 0x400000
+            case (.lumbarOut, .passenger): return 0x800000
             }
         }
 
@@ -82,6 +96,10 @@ struct SeatControlView: View {
             case .liftDown: return L10n.t("降低", "Down")
             case .tiltUp: return L10n.t("坐垫上翘", "Tilt up")
             case .tiltDown: return L10n.t("坐垫下压", "Tilt down")
+            case .lumbarUp: return L10n.t("腰托上", "Lumbar up")
+            case .lumbarDown: return L10n.t("腰托下", "Lumbar down")
+            case .lumbarOut: return L10n.t("顶出", "Lumbar out")
+            case .lumbarIn: return L10n.t("收回", "Lumbar in")
             }
         }
 
@@ -95,6 +113,10 @@ struct SeatControlView: View {
             case .liftDown: return "arrow.down.to.line"
             case .tiltUp: return "arrow.uturn.up"
             case .tiltDown: return "arrow.uturn.down"
+            case .lumbarUp: return "chevron.up"
+            case .lumbarDown: return "chevron.down"
+            case .lumbarOut: return "plus.circle"
+            case .lumbarIn: return "minus.circle"
             }
         }
     }
@@ -132,7 +154,7 @@ struct SeatControlView: View {
                 .pickerStyle(.segmented)
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Axis.allCases) { axis in
+                    ForEach(Axis.seatAxes) { axis in
                         holdButton(axis)
                     }
                 }
@@ -142,6 +164,43 @@ struct SeatControlView: View {
             } footer: {
                 Text(hint ?? L10n.t("按住方向键移动，松手即停。没反应先看下方 0x4F3 帧数。一按座椅上的实体按钮，固件就会让位。",
                                     "Press and hold to move; release to stop. If nothing moves, check the 0x4F3 frame count below. Pressing a physical seat button makes the firmware yield."))
+            }
+
+            if current["lumbarMask"] != nil {
+                Section {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        ForEach(Axis.lumbarAxes) { axis in holdButton(axis) }
+                    }
+                    .padding(.vertical, 4)
+                } header: {
+                    Text(L10n.t("腰托", "Lumbar"))
+                } footer: {
+                    Text(L10n.t("按住调节，松手即停。", "Press and hold; release to stop."))
+                }
+
+                Section {
+                    ForEach(Self.massageModes, id: \.mode) { item in
+                        Button {
+                            Task { await massage(item.mode) }
+                        } label: {
+                            HStack {
+                                Text(L10n.t(item.zh, item.en))
+                                Spacer()
+                                if massageMode == item.mode {
+                                    Image(systemName: "waveform").foregroundStyle(Color.accentColor)
+                                }
+                            }
+                        }
+                    }
+                    if massageMode != 0 {
+                        Button(L10n.t("停止按摩", "Stop massage"), role: .destructive) { Task { await massage(0) } }
+                    }
+                } header: {
+                    Text(L10n.t("按摩", "Massage"))
+                } footer: {
+                    Text(massageFooter)
+                }
+                .disabled(busy || !supported)
             }
 
             Section {
@@ -185,6 +244,9 @@ struct SeatControlView: View {
                 LabeledContent(L10n.t("发送 成功 / 失败 / 让位", "TX ok / fail / yield"),
                                value: "\(int(current["txOk"])) / \(int(current["txFail"])) / \(int(current["yields"]))")
                 LabeledContent(L10n.t("已存位置", "Saved slots"), value: slotText)
+                if let mask = current["lumbarMask"]?.intValue {
+                    LabeledContent(L10n.t("腰托掩码", "Lumbar mask"), value: String(format: "0x%02X", Int(mask)))
+                }
             }
             .font(.subheadline)
         }
@@ -249,6 +311,42 @@ struct SeatControlView: View {
                 return
             }
             try? await Task.sleep(for: .milliseconds(400))
+        }
+    }
+
+    static let massageModes: [(mode: Int, zh: String, en: String)] = [
+        (1, "前后深压", "Deep press"), (2, "上下波浪", "Wave"), (3, "十字揉捏", "Cross knead"),
+        (4, "定点脉动", "Pulse"), (5, "对角揉捏", "Diagonal knead"),
+    ]
+
+    private var massageMode: Int { Int(current["massage"]?.intValue ?? 0) }
+
+    private var massageFooter: String {
+        guard massageMode != 0, let name = Self.massageModes.first(where: { $0.mode == massageMode }) else {
+            return L10n.t("选一个模式开始。按方向键或座椅上的实体腰托键会立刻让位。",
+                          "Pick a mode to start. Pressing a direction key or the physical lumbar key takes over immediately.")
+        }
+        let step = Int(current["massageStep"]?.intValue ?? 0) + 1
+        let cycles = Int(current["massageCycles"]?.intValue ?? 0)
+        return L10n.t("正在按摩：\(name.zh) · 第 \(step) 步 · 已循环 \(cycles) 次",
+                      "Massaging: \(name.en) · step \(step) · \(cycles) cycles")
+    }
+
+    private func massage(_ mode: Int) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let reply = try await environment.api.post(P4Route.seatAction, query: [
+                P4Param("action", "massage"), P4Param("side", side.param), P4Param("mode", String(mode)),
+            ])
+            store(reply)
+            if reply.objectValue?["ok"]?.boolValue == false {
+                hint = L10n.t("失败：", "Failed: ") + resultText(reply.objectValue?["result"]?.stringValue)
+            } else {
+                Haptics.impact()
+            }
+        } catch {
+            environment.toast = P4Toast(message: AppEnvironment.friendly(error), style: .failure)
         }
     }
 
@@ -333,6 +431,7 @@ struct SeatControlView: View {
         case "body-tx-unsupported": return L10n.t("当前车型不能发送", "This profile cannot transmit")
         case "nvs-write": return L10n.t("保存失败", "Could not save")
         case "bad-mask": return L10n.t("方向无效", "Invalid direction")
+        case "bad-mode": return L10n.t("按摩模式无效", "Invalid massage mode")
         case let code?: return code
         case nil: return "—"
         }

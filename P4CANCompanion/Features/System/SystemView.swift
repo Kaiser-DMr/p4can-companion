@@ -62,6 +62,8 @@ struct SystemView: View {
                     case "service": ServiceModeView()
                     case "feifanNoReboot": FeifanNoRebootView()
                     case "capture": CaptureView()
+                    case "rebootRecord": RebootRecordView()
+                    case "access": AccessSettingsView()
                     case "tsl9": TSL9View()
                     case "profile": VehicleProfileChangeView()
                     default: EmptyView()
@@ -391,6 +393,18 @@ private struct SystemSection: View {
                 }
             }
 
+            if environment.accessStatus != nil {
+                NavigationLink {
+                    AccessSettingsView()
+                } label: {
+                    IconRow(title: L10n.t("连接密码", "Connection password"),
+                            subtitle: environment.accessStatus?.configured == true
+                                ? L10n.t("已设置", "Set") : L10n.t("未设置 · 任何人连上即可控制", "Not set"),
+                            systemImage: "lock.fill",
+                            tint: P4Palette.indigo)
+                }
+            }
+
             NavigationLink {
                 WirelessView()
             } label: {
@@ -422,6 +436,21 @@ private struct SystemSection: View {
                         subtitle: L10n.t("计数器、启动抓包与系统日志", "Counters, boot capture and system logs"),
                         systemImage: "stethoscope",
                         tint: P4Palette.pink)
+            }
+
+            if environment.rebootRecordSupported == true {
+                NavigationLink {
+                    RebootRecordView()
+                } label: {
+                    IconRow(title: L10n.t("重启记录", "Reboot record"),
+                            subtitle: L10n.t("P4 复位原因、历史与 CAN 采样 · 导出 JSON", "P4 reset reasons, history and CAN samples · export JSON"),
+                            systemImage: "clock.arrow.circlepath",
+                            tint: P4Palette.indigo)
+                }
+            }
+
+            if environment.moduleSwitchSupported == true {
+                ModuleSwitchRow()
             }
 
             if environment.captureSupported == true {

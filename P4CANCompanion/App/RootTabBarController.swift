@@ -51,7 +51,8 @@ final class RootTabBarController: UITabBarController {
         tabBar.isTranslucent = true
 
         overviewController = makeHosting(
-            DashboardView(),
+            // 连接密码登录弹窗只挂在常驻的状态页上，全 App 一处。
+            DashboardView().p4AccessGate(environment),
             title: L10n.t("状态", "Status"),
             // 注意：SF Symbols 里没有 gauge.with.dots.needle.bottom.50.percent，
             // 用错名字会得到空白占位图标（之前状态页图标消失的原因）。

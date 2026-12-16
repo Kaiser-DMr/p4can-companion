@@ -65,6 +65,10 @@ struct FeaturesView: View {
             if module.id == "seat" || module.id == "unlimitedSummon" {
                 return environment.feifanSupported == true
             }
+            if module.id == "experimental" {
+                return environment.doorHazardSupported == true || environment.beltMuteSupported == true
+                    || environment.fsdHideSupported == true || environment.wheelHeatSupported == true
+            }
             // 逐个按接口判断：baicyber v3.29.3 分支有 SmartShift，没有 FSD 与 R79 计时。
             // 尚未探测（nil）时沿用整组判定，避免刚连上时入口先消失再出现。
             if module.id == "smartShift" {
@@ -355,6 +359,7 @@ struct FeaturesView: View {
         case "r79Timing": R79TimingView()
         case "lighting": LightingFeaturesView()
         case "seat": SeatControlView()
+        case "experimental": ExperimentalFeaturesView()
         case "unlimitedSummon": UnlimitedSummonView()
         case "devTest": DeveloperTestView()
         case "summonVersion": SummonVersionView()
