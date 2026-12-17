@@ -220,10 +220,9 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
     case minimal   // 极简
     case track     // 赛道
     case plaid     // Plaid 弹射（Drag Strip + Going to Plaid）
-    case classic   // 经典指针
-    case retro     // 复古数码
-    case sunset    // 落日公路
-    case hud       // 抬头显示
+    case holo      // 全息座舱
+    case wind      // 风洞
+    case core      // 粒子核心
 
     var id: String { rawValue }
 
@@ -235,10 +234,9 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
         case .minimal: return L10n.t("极简", "Minimal")
         case .track: return L10n.t("赛道", "Track")
         case .plaid: return L10n.t("Plaid 弹射", "Plaid Launch")
-        case .classic: return L10n.t("经典指针", "Classic Dials")
-        case .retro: return L10n.t("复古数码", "Retro Digital")
-        case .sunset: return L10n.t("落日公路", "Sunset Drive")
-        case .hud: return L10n.t("抬头显示", "Head-Up")
+        case .holo: return L10n.t("全息座舱", "Holo Deck")
+        case .wind: return L10n.t("风洞", "Wind Tunnel")
+        case .core: return L10n.t("粒子核心", "Particle Core")
         }
     }
 
@@ -250,10 +248,9 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
         case .minimal: return L10n.t("超大车速 · 能量条", "Huge speed · energy bar")
         case .track: return L10n.t("红色扫掠表盘 · 赛道风", "Red sweep gauge · track style")
         case .plaid: return L10n.t("起步灯 · 曲速跃迁 · 直线加速成绩", "Launch tree · warp jump · drag times")
-        case .classic: return L10n.t("双圆表指针 · 车速与电量", "Twin needle dials · speed and battery")
-        case .retro: return L10n.t("七段数码管 · 分段光柱", "Seven-segment digits · LED bars")
-        case .sunset: return L10n.t("落日与网格路面随车速流动", "Sunset and a grid road that moves with speed")
-        case .hud: return L10n.t("可镜像，夜间投到前挡风玻璃", "Mirrors for night-time windscreen projection")
+        case .holo: return L10n.t("多层旋转光环 · 电量与加速度弧", "Rotating light rings · battery and g arcs")
+        case .wind: return L10n.t("气流随车速绕过你的车", "Airflow over your own car, driven by speed")
+        case .core: return L10n.t("3D 粒子球 · 轨道光环", "3D particle sphere · orbiting rings")
         }
     }
 
@@ -265,10 +262,9 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
         case .minimal: return "textformat.size.larger"
         case .track: return "gauge.open.with.lines.needle.67percent.and.arrowtriangle"
         case .plaid: return "sparkles"
-        case .classic: return "gauge.with.needle"
-        case .retro: return "textformat.123"
-        case .sunset: return "sunset"
-        case .hud: return "car.windshield.front"
+        case .holo: return "circle.hexagongrid"
+        case .wind: return "wind"
+        case .core: return "atom"
         }
     }
 }

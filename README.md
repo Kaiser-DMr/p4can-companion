@@ -28,7 +28,7 @@ Native iOS / iPadOS / macOS companion for P4-CAN Universal and T2CAN Universal
   </tr>
 </table>
 
-<p align="center"><b>仪表台 · 10 种码表样式</b>（iPhone 18 Pro Max 横屏，演示数据）<br><sub>Cluster · 10 styles (iPhone 18 Pro Max, landscape, demo data)</sub></p>
+<p align="center"><b>仪表台 · 9 种码表样式</b>（iPhone 18 Pro Max 横屏，演示数据）<br><sub>Cluster · 9 styles (iPhone 18 Pro Max, landscape, demo data)</sub></p>
 
 <table align="center">
   <tr>
@@ -44,12 +44,11 @@ Native iOS / iPadOS / macOS companion for P4-CAN Universal and T2CAN Universal
     <td align="center"><img src="docs/screenshots/cluster-track.jpg" width="440" alt="赛道"><br><sub><b>赛道</b> · Track</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/cluster-classic.jpg" width="440" alt="经典指针"><br><sub><b>经典指针</b> · Classic Dials</sub></td>
-    <td align="center"><img src="docs/screenshots/cluster-retro.jpg" width="440" alt="复古数码"><br><sub><b>复古数码</b> · Retro Digital</sub></td>
+    <td align="center"><img src="docs/screenshots/cluster-holo.jpg" width="440" alt="全息座舱"><br><sub><b>全息座舱</b> · Holo Deck</sub></td>
+    <td align="center"><img src="docs/screenshots/cluster-wind.jpg" width="440" alt="风洞"><br><sub><b>风洞</b> · Wind Tunnel</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/cluster-sunset.jpg" width="440" alt="落日公路"><br><sub><b>落日公路</b> · Sunset Drive</sub></td>
-    <td align="center"><img src="docs/screenshots/cluster-hud.jpg" width="440" alt="抬头显示"><br><sub><b>抬头显示</b> · Head-Up</sub></td>
+    <td align="center"><img src="docs/screenshots/cluster-core.jpg" width="440" alt="粒子核心"><br><sub><b>粒子核心</b> · Particle Core</sub></td>
   </tr>
 </table>
 
@@ -117,7 +116,7 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 
 状态页点「码表 / 仪表台」进入。横放手机铺满屏幕，竖放为上下排列；从 iPhone 17e 到 18 Pro Max、iPad 按屏幕尺寸等比缩放。
 
-**10 种码表样式**，右上角菜单「码表样式」选择，或在仪表台上**左右滑动**切换（会记住上次的选择）：
+**9 种码表样式**，右上角菜单「码表样式」选择，或在仪表台上**左右滑动**切换（会记住上次的选择）：
 
 | 样式 | 特点 |
 |---|---|
@@ -127,10 +126,9 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 | 环形 | 发光圆环表盘（蓝 → 黄 → 红随车速），左侧电池最高 / 最低温度与车外温度，右侧车辆外观图 |
 | 极简 | 超大斜体车速 + 能量条，四角温度 / 扭矩 / 续航 |
 | 赛道 | 红色扇形从 12 点顺时针扫过表示车速，两侧本次峰值与平均车速 |
-| 经典指针 | 传统双圆表：大表车速（0–240 km/h）、小表电量 |
-| 复古数码 | 七段数码管车速、逐级升高的光柱、分段电量条 |
-| 落日公路 | 条纹落日与网格路面，流速跟随车速，倒挡时反向流动 |
-| 抬头显示 | 纯黑底绿色大字；点「镜像投影」后把手机平放在仪表台上，夜间可投到前挡风玻璃 |
+| 全息座舱 | 多层光环反向旋转，刻度随车速逐格点亮（0–240 km/h），左弧电量、右弧加速度 |
+| 风洞 | 「车辆外观」里的车停在风洞中，气流线绕过车身，流速与颜色跟随车速，倒挡时反向 |
+| 粒子核心 | 3D 粒子球包住车速，外侧轨道光环随车速加快、拖尾变长 |
 
 通用：
 
@@ -308,7 +306,7 @@ New pages appear only when the firmware supports them:
 
 Tap "Speedometer / Cluster" on the Status page. Turn the phone sideways for the full layout; in portrait it stacks vertically. Everything scales with the screen, from iPhone 17e to 18 Pro Max and iPad.
 
-**Ten styles**: pick one under "Style" in the top-right menu, or **swipe left / right** on the cluster (the choice is remembered):
+**Nine styles**: pick one under "Style" in the top-right menu, or **swipe left / right** on the cluster (the choice is remembered):
 
 | Style | What it looks like |
 |---|---|
@@ -318,10 +316,9 @@ Tap "Speedometer / Cluster" on the Status page. Turn the phone sideways for the 
 | Ring | Glowing ring (blue → yellow → red with speed), pack high / low and outside temperature on the left, your vehicle on the right |
 | Minimal | Huge italic speed with an energy bar; temperatures, torque and range in the corners |
 | Track | Red sweep from 12 o'clock for speed, session peak and average on the sides |
-| Classic Dials | Twin needle dials: speed (0–240 km/h) and battery |
-| Retro Digital | Seven-segment speed, rising LED bars and a segmented battery bar |
-| Sunset Drive | Striped sun over a grid road that moves with speed and runs backwards in reverse |
-| Head-Up | Large green digits on black; tap Mirror and lay the phone flat on the dash to reflect it in the windscreen at night |
+| Holo Deck | Counter-rotating light rings, ticks that light up with speed (0–240 km/h), battery arc on the left and g arc on the right |
+| Wind Tunnel | Your own car from Vehicle Appearance in a wind tunnel; streamlines bend around it, faster and warmer with speed, reversed in R |
+| Particle Core | A 3D particle sphere around the speed, with orbiting rings that speed up and stretch |
 
 Common to all styles:
 

@@ -139,10 +139,9 @@ struct ClusterView: View {
         case .minimal: MinimalSkin(ctx: ctx)
         case .track: TrackSkin(ctx: ctx, peakKph: peakKph, avgKph: avgKph)
         case .plaid: PlaidSkin(ctx: ctx)
-        case .classic: ClassicSkin(ctx: ctx)
-        case .retro: RetroSkin(ctx: ctx)
-        case .sunset: SunsetSkin(ctx: ctx)
-        case .hud: HUDSkin(ctx: ctx)
+        case .holo: HoloSkin(ctx: ctx)
+        case .wind: WindTunnelSkin(ctx: ctx)
+        case .core: CoreSkin(ctx: ctx)
         }
     }
 
