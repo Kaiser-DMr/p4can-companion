@@ -1,11 +1,13 @@
 <div align="center">
 
+<img src="docs/screenshots/icon.png" width="120" alt="P4管家图标">
+
 # P4管家 · P4CAN Companion
 
 P4-CAN Universal / T2CAN Universal 的原生 iOS / iPadOS / macOS 控制台<br>
 Native iOS / iPadOS / macOS companion for P4-CAN Universal and T2CAN Universal
 
-[![version](https://img.shields.io/badge/version-3.83%20(104)-34C759?style=flat-square)](https://github.com/Kaiser-DMr/p4can-companion/releases/latest) [![iOS](https://img.shields.io/badge/iOS-17%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![macOS](https://img.shields.io/badge/macOS-14%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![license](https://img.shields.io/badge/license-GPL--3.0-FF9500?style=flat-square)](LICENSE)
+[![version](https://img.shields.io/badge/version-3.84%20(109)-34C759?style=flat-square)](https://github.com/Kaiser-DMr/p4can-companion/releases/latest) [![iOS](https://img.shields.io/badge/iOS-17%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![macOS](https://img.shields.io/badge/macOS-14%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![license](https://img.shields.io/badge/license-GPL--3.0-FF9500?style=flat-square)](LICENSE)
 
 **[下载 / Download](https://github.com/Kaiser-DMr/p4can-companion/releases/latest)** · [简体中文](#简体中文) · [English](#english)
 
@@ -142,7 +144,7 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 - **不混入假数据**：连上设备时，缺失的项显示「--」。只有完全离线且无缓存，或在右上角菜单选「演示数据」时，才用模拟工况（含 0–100 约 4 秒的弹射）
 - **低干扰**：网格平时约三分之一亮度、近处大圈提前淡出，读数压在深色底板上；数字直接跳到新值不做滚动动画。默认保持屏幕常亮（菜单可关）；「减弱动态效果」时只保留缓慢漂移；低电量模式降到 30 帧
 - **接入新数据源**：实现 `ClusterDataSource`（`Features/Cluster/ClusterData.swift`），界面不用改
-- **新增样式**：在 `ClusterSkin` 加一项，在 `Features/Cluster/ClusterSkins.swift` 写对应视图
+- **新增样式**：在 `ClusterSkin` 加一项，在 `Features/Cluster/` 写对应视图（参考 `ClusterSkins.swift`、`ClusterSkinsTech.swift`）
 
 ### TSL9 蓝牙模块（只读）
 
@@ -332,7 +334,7 @@ Common to all styles:
 - **No fake values while connected**: missing items show "--". Simulated data (including a ~4 s 0–100 launch) is used only when fully offline with no cache, or when Demo data is picked in the top-right menu
 - **Low distraction**: the grid runs at about a third of full brightness, near rings fade out early, readouts sit on dark plates, and numbers jump straight to new values. The screen stays awake by default (toggle in the menu); Reduce Motion keeps only a slow drift; Low Power Mode drops to 30 fps
 - **New data sources**: implement `ClusterDataSource` (`Features/Cluster/ClusterData.swift`); the UI does not change
-- **New styles**: add a case to `ClusterSkin` and its view in `Features/Cluster/ClusterSkins.swift`
+- **New styles**: add a case to `ClusterSkin` and its view in `Features/Cluster/` (see `ClusterSkins.swift` and `ClusterSkinsTech.swift`)
 
 ### TSL9 Bluetooth module (read-only)
 
