@@ -1,5 +1,5 @@
 // 生成实时活动内置车图：每个车型 × 车漆 × 轮毂下载一张配置器侧视图，裁到车身、缩到 240 px 宽，
-// 写入 P4CANWidget/Assets.xcassets/ActivityVehicles（有损压缩），已存在的跳过，可中断后续跑。
+// 写入 P4CANWidget/Assets.xcassets/ActivityVehicles（3x、无损压缩），已存在的跳过，可中断后续跑。
 // 构建：xcrun swiftc -parse-as-library P4CANCompanion/Core/VehicleCatalog.swift P4CANCompanion/Core/VehicleImageProcessing.swift build/tools/make_activity_vehicles.swift -o .derived/make-activity-vehicles
 // 运行（在仓库根目录）：./.derived/make-activity-vehicles；只核对不下载：./.derived/make-activity-vehicles --check
 // 修改车型目录后必须重新运行：资源缺失时实时活动只能显示内置车型图
@@ -66,7 +66,8 @@ struct MakeActivityVehicles {
           "images" : [
             {
               "filename" : "\(name).png",
-              "idiom" : "universal"
+              "idiom" : "universal",
+              "scale" : "3x"
             }
           ],
           "info" : {
@@ -74,7 +75,7 @@ struct MakeActivityVehicles {
             "version" : 1
           },
           "properties" : {
-            "compression-type" : "lossy"
+            "compression-type" : "lossless"
           }
         }
 

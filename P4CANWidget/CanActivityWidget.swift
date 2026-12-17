@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 #if !targetEnvironment(macCatalyst)
@@ -7,8 +8,9 @@ import WidgetKit
 /// 灵动岛 + 锁屏实时活动界面。
 ///
 /// 设计约束：
-/// - 只用文字和基本形状，不放图片与 SF Symbols，不加内容过渡：真机上扩展在受限环境里生成画面，
-///   任何一处内容生成失败，整张卡片都会变成灰块或全黑，模拟器不会出现；
+/// - 只用文字、基本形状和车图，不放 SF Symbols，不加内容过渡；
+/// - 车图必须小于所在区域：图片大于显示区域时系统可能不启动实时活动（ActivityKit 文档），模拟器不会出现。
+///   因此资源按 3x 登记，并在 `VehicleArt` 里重画成固定尺寸的位图；紧凑与最小状态不放车图；
 /// - 颜色全部显式指定，不依赖系统材质与深浅色；
 /// - 锁屏卡片高度不超过 160 pt，改动布局后用 build/mock/LockScreenSizeProbe.swift 复测；
 /// - 固件没有上报的数据（电量、续航等）不显示占位假值。
@@ -23,9 +25,12 @@ struct CanActivityWidget: Widget {
             let text = Copy(language: state.language)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    GearBadge(gear: state.gear, size: 40, text: text)
-                        .padding(.leading, 4)
-                        .unredacted()
+                    HStack(spacing: 4) {
+                        GearBadge(gear: state.gear, size: 30, text: text)
+                        VehicleArt(state: state, size: CGSize(width: 68, height: 24))
+                    }
+                    .padding(.leading, 4)
+                    .unredacted()
                 }
                 DynamicIslandExpandedRegion(.center) {
                     TitleBlock(state: state, deviceName: context.attributes.deviceName, isStale: context.isStale, text: text)
@@ -74,6 +79,7 @@ struct LockScreenView: View {
                 GearBadge(gear: state.gear, size: 38, text: text)
                 TitleBlock(state: state, deviceName: deviceName, isStale: isStale, text: text)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if !isStale { VehicleArt(state: state) }
                 EnergyBlock(state: state)
             }
             if state.buses.isEmpty {
@@ -149,6 +155,38 @@ struct GearBadge: View {
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text.gear(value))
+    }
+}
+
+/// 「车辆外观」对应的侧视图；没有该组合时用车型图，都没有（或用户关掉车图）时不占位。
+struct VehicleArt: View {
+    let state: CanActivityAttributes.ContentState
+
+    var size = CGSize(width: 84, height: 29)
+
+    var body: some View {
+        if let image = Self.bitmap(named: [state.vehicleVariant, state.vehicleArtwork], size: size) {
+            Image(uiImage: image)
+                .renderingMode(.original)
+                .frame(width: size.width, height: size.height)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// 重画成 `size` 大小、3x 的普通位图：显示时不再依赖资源目录，尺寸也不会超过显示区域。
+    static func bitmap(named names: [String?], size: CGSize) -> UIImage? {
+        guard let source = names.lazy.compactMap({ $0 }).compactMap({ UIImage(named: $0) }).first,
+              source.size.width > 0, source.size.height > 0 else { return nil }
+        let scale = min(size.width / source.size.width, size.height / source.size.height)
+        let fitted = CGSize(width: source.size.width * scale, height: source.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = false
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            source.draw(in: CGRect(x: (size.width - fitted.width) / 2, y: (size.height - fitted.height) / 2,
+                                   width: fitted.width, height: fitted.height))
+        }
     }
 }
 

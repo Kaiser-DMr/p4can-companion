@@ -754,6 +754,17 @@ private struct AppSection: View {
             }
 
             if environment.liveActivityEnabled {
+                Toggle(isOn: Binding(
+                    get: { environment.liveActivityShowsCar },
+                    set: { environment.setLiveActivityShowsCar($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.t("实时活动显示车图", "Show car in Live Activity")).font(.subheadline)
+                        Text(L10n.t("锁屏卡片或灵动岛变黑时关掉", "Turn off if the Lock Screen card or Dynamic Island goes black"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 LiveActivityDiagnosticsRow()
             }
 

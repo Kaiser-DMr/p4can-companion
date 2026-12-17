@@ -315,6 +315,8 @@ final class AppEnvironment {
 
     private static let hostDefaultsKey = "p4can.device.host"
     private static let liveActivityDefaultsKey = "p4can.liveactivity.enabled"
+    private static let liveActivityCarDefaultsKey = "p4can.liveactivity.car"
+    private(set) var liveActivityShowsCar = UserDefaults.standard.object(forKey: AppEnvironment.liveActivityCarDefaultsKey) as? Bool ?? true
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     private var client: P4APIClient
     @ObservationIgnored private var tick = 0
@@ -944,6 +946,14 @@ final class AppEnvironment {
 
     var isLiveActivitySupported: Bool { liveActivity.isSupported }
 
+    /// 实时活动里是否显示车图；下一次推送生效。
+    func setLiveActivityShowsCar(_ shows: Bool) {
+        liveActivityShowsCar = shows
+        UserDefaults.standard.set(shows, forKey: Self.liveActivityCarDefaultsKey)
+        refreshLiveActivity()
+        Haptics.impact()
+    }
+
     func setLiveActivity(_ enabled: Bool) {
         liveActivityEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: Self.liveActivityDefaultsKey)
@@ -1064,14 +1074,14 @@ final class AppEnvironment {
             gear: gear,
             vehicleModel: profileName,
             updatedAt: now,
-            vehicleArtwork: activityArtwork(),
+            vehicleArtwork: liveActivityShowsCar ? activityArtwork() : nil,
             apActive: nag["apActive"]?.boolValue,
             noaActive: group("blink")["noaActive"]?.boolValue,
             torque: nag["torque"]?.doubleValue.map { ($0 * 10).rounded() / 10 },
             batterySoc: batterySoc?.rounded(),
             rangeKm: batteryRangeKm?.rounded(),
             language: L10n.resolved.rawValue,
-            vehicleVariant: VehicleCatalog.activityAssetName(vehicleAppearance)
+            vehicleVariant: liveActivityShowsCar ? VehicleCatalog.activityAssetName(vehicleAppearance) : nil
         )
     }
 
