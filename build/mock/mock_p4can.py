@@ -41,6 +41,8 @@ START_TIME = time.time()
 
 
 def mock_gear():
+    if os.environ.get("P4CAN_MOCK_REVERSE") == "1":
+        return "R"
     if GEAR_CYCLE <= 0:
         return "D"
     return ["P", "D", "N", "R"][int(time.time() / GEAR_CYCLE) % 4]
@@ -1335,6 +1337,9 @@ class Handler(BaseHTTPRequestHandler):
             ph = (time.time() % 60) / 60
             kph = (0 if ph < .05 else 92 * min(1, (ph - .05) / .25) if ph < .55 else
                    92 - 42 * min(1, (ph - .55) / .15) if ph < .85 else max(0, 50 * (1 - (ph - .85) / .1)))
+            # P4CAN_MOCK_REVERSE=1：倒车 10 km/h。固件把负车速存进 uint16，报成 655.36 - 10
+            if os.environ.get("P4CAN_MOCK_REVERSE") == "1":
+                kph = 645.36
             body.update({"vehicleSpeedKph": round(kph, 2), "vehicleSpeedValid": True,
                          "vehicleSpeedFresh": True, "vehicleSpeedAgeMs": 40})
             return self.send_json(body)

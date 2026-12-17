@@ -45,6 +45,18 @@ struct ClusterReading: Equatable {
     }
 }
 
+/// 固件上报车速的换算。
+enum VehicleSpeed {
+    /// 0x257 的车速带符号（-40…287.5 km/h，倒车为负），固件 `/api/nag/stats` 却把「车速 × 100」存进无符号 16 位整数，
+    /// 负数会加上 655.36：倒车 10 km/h 报成 645.36，停车时的 -0.08 报成 655.28。
+    /// 返回不带方向的车速（方向看挡位）；落在两段有效范围之外的值无效，返回 nil。
+    static func magnitude(reported: Double) -> Double? {
+        if (-40.01...287.53).contains(reported) { return abs(reported) }
+        if (615.35..<655.36).contains(reported) { return 655.36 - reported }
+        return nil
+    }
+}
+
 /// 仪表台数据来源。实现方在 `reading()` 里返回当前值；
 /// 界面每 `refreshInterval` 秒调用一次 `refresh()` 再读 `reading()`。
 @MainActor
@@ -99,10 +111,11 @@ final class LiveClusterDataSource: ClusterDataSource {
 
         // 车速：nag/stats 自带新鲜度标记。
         if let nag = environment.endpointValue(P4Route.nagStats)?.objectValue,
-           let kph = nag["vehicleSpeedKph"]?.doubleValue,
+           let reported = nag["vehicleSpeedKph"]?.doubleValue,
+           let kph = VehicleSpeed.magnitude(reported: reported),
            nag["vehicleSpeedValid"]?.boolValue != false {
             let fresh = nag["vehicleSpeedFresh"]?.boolValue ?? true
-            r.speedKph = .init(value: max(0, kph), origin: online && fresh && !cached ? .live : .stale)
+            r.speedKph = .init(value: kph, origin: online && fresh && !cached ? .live : .stale)
         }
 
         let r79 = environment.group("r79")
@@ -207,6 +220,10 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
     case minimal   // 极简
     case track     // 赛道
     case plaid     // Plaid 弹射（Drag Strip + Going to Plaid）
+    case classic   // 经典指针
+    case retro     // 复古数码
+    case sunset    // 落日公路
+    case hud       // 抬头显示
 
     var id: String { rawValue }
 
@@ -218,6 +235,10 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
         case .minimal: return L10n.t("极简", "Minimal")
         case .track: return L10n.t("赛道", "Track")
         case .plaid: return L10n.t("Plaid 弹射", "Plaid Launch")
+        case .classic: return L10n.t("经典指针", "Classic Dials")
+        case .retro: return L10n.t("复古数码", "Retro Digital")
+        case .sunset: return L10n.t("落日公路", "Sunset Drive")
+        case .hud: return L10n.t("抬头显示", "Head-Up")
         }
     }
 
@@ -229,6 +250,10 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
         case .minimal: return L10n.t("超大车速 · 能量条", "Huge speed · energy bar")
         case .track: return L10n.t("红色扫掠表盘 · 赛道风", "Red sweep gauge · track style")
         case .plaid: return L10n.t("起步灯 · 曲速跃迁 · 直线加速成绩", "Launch tree · warp jump · drag times")
+        case .classic: return L10n.t("双圆表指针 · 车速与电量", "Twin needle dials · speed and battery")
+        case .retro: return L10n.t("七段数码管 · 分段光柱", "Seven-segment digits · LED bars")
+        case .sunset: return L10n.t("落日与网格路面随车速流动", "Sunset and a grid road that moves with speed")
+        case .hud: return L10n.t("可镜像，夜间投到前挡风玻璃", "Mirrors for night-time windscreen projection")
         }
     }
 
@@ -240,6 +265,10 @@ enum ClusterSkin: String, CaseIterable, Identifiable {
         case .minimal: return "textformat.size.larger"
         case .track: return "gauge.open.with.lines.needle.67percent.and.arrowtriangle"
         case .plaid: return "sparkles"
+        case .classic: return "gauge.with.needle"
+        case .retro: return "textformat.123"
+        case .sunset: return "sunset"
+        case .hud: return "car.windshield.front"
         }
     }
 }

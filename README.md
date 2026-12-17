@@ -28,7 +28,7 @@ Native iOS / iPadOS / macOS companion for P4-CAN Universal and T2CAN Universal
   </tr>
 </table>
 
-<p align="center"><b>仪表台 · 6 种码表样式</b>（iPhone 18 Pro Max 横屏，演示数据）<br><sub>Cluster · 6 styles (iPhone 18 Pro Max, landscape, demo data)</sub></p>
+<p align="center"><b>仪表台 · 10 种码表样式</b>（iPhone 18 Pro Max 横屏，演示数据）<br><sub>Cluster · 10 styles (iPhone 18 Pro Max, landscape, demo data)</sub></p>
 
 <table align="center">
   <tr>
@@ -42,6 +42,14 @@ Native iOS / iPadOS / macOS companion for P4-CAN Universal and T2CAN Universal
   <tr>
     <td align="center"><img src="docs/screenshots/cluster-minimal.jpg" width="440" alt="极简"><br><sub><b>极简</b> · Minimal</sub></td>
     <td align="center"><img src="docs/screenshots/cluster-track.jpg" width="440" alt="赛道"><br><sub><b>赛道</b> · Track</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/cluster-classic.jpg" width="440" alt="经典指针"><br><sub><b>经典指针</b> · Classic Dials</sub></td>
+    <td align="center"><img src="docs/screenshots/cluster-retro.jpg" width="440" alt="复古数码"><br><sub><b>复古数码</b> · Retro Digital</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/cluster-sunset.jpg" width="440" alt="落日公路"><br><sub><b>落日公路</b> · Sunset Drive</sub></td>
+    <td align="center"><img src="docs/screenshots/cluster-hud.jpg" width="440" alt="抬头显示"><br><sub><b>抬头显示</b> · Head-Up</sub></td>
   </tr>
 </table>
 
@@ -91,7 +99,7 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 - **车辆图：** 特斯拉配置器官方车图，覆盖 Model Y（新款、旧款、Model Y L）、Model 3（新款、旧款）、Model S / X（2016–2021、2021 起）共 88 个版本，可在「系统 → 车辆外观」选择车型、版本、车漆与轮毂；默认跟随设备车型
 - 按挡位切换视角（P 斜前方、D / N 侧面、R 斜后方）；未连接时大图，连接后缩小到标题右侧
 - 车图首次显示需要联网，之后保存在本机，启动即显示；无网络时显示内置车型图
-- **锁屏 / 灵动岛：** 挡位徽章、车型名、电量 / 续航、AP / NOA / 扭矩、三路总线在线与每秒收帧数、NAG / 爆闪 / TLSSC；断开连接时显示总线离线，1 分钟后结束
+- **锁屏 / 灵动岛：** 「车辆外观」车图（可在系统页关掉）、挡位徽章、车型名、电量 / 续航、AP / NOA / 扭矩、三路总线在线与每秒收帧数、NAG / 爆闪 / TLSSC；断开连接时显示总线离线，1 分钟后结束
 - 开着实时活动时，App 切到后台或锁屏后会用静音音频保活，继续轮询设备并更新锁屏与灵动岛（不出声、不打断音乐）；设备离线超过 1 分钟、关闭实时活动或回到前台时自动停止。保活会多一些耗电
 
 #### 按固件显示的页面
@@ -109,7 +117,7 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 
 状态页点「码表 / 仪表台」进入。横放手机铺满屏幕，竖放为上下排列；从 iPhone 17e 到 18 Pro Max、iPad 按屏幕尺寸等比缩放。
 
-**6 种码表样式**，右上角菜单「码表样式」选择，或在仪表台上**左右滑动**切换（会记住上次的选择）：
+**10 种码表样式**，右上角菜单「码表样式」选择，或在仪表台上**左右滑动**切换（会记住上次的选择）：
 
 | 样式 | 特点 |
 |---|---|
@@ -119,6 +127,10 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 | 环形 | 发光圆环表盘（蓝 → 黄 → 红随车速），左侧电池最高 / 最低温度与车外温度，右侧车辆外观图 |
 | 极简 | 超大斜体车速 + 能量条，四角温度 / 扭矩 / 续航 |
 | 赛道 | 红色扇形从 12 点顺时针扫过表示车速，两侧本次峰值与平均车速 |
+| 经典指针 | 传统双圆表：大表车速（0–240 km/h）、小表电量 |
+| 复古数码 | 七段数码管车速、逐级升高的光柱、分段电量条 |
+| 落日公路 | 条纹落日与网格路面，流速跟随车速，倒挡时反向流动 |
+| 抬头显示 | 纯黑底绿色大字；点「镜像投影」后把手机平放在仪表台上，夜间可投到前挡风玻璃 |
 
 通用：
 
@@ -126,6 +138,7 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 - **弹射起步**：按车速变化估算加速度（约 0.3 g 起触发，0.6 g 最强），网格流速最多 2.8 倍、视野前冲、脉冲连发、速度光线拉长；静止起步到 100 km/h 后显示「0–100」成绩 10 秒
 - **前景信息**：车速、P / R / N / D、AP / NOA、电量、续航、扭矩，各样式按自己的布局排；不显示转速
 - **数据来源**：车速 `/api/nag/stats` 的 `vehicleSpeedKph`（0x257，P4 与 T2CAN 都有，4 Hz）；挡位 `r79.gearName`；电量 / 续航来自 batt 固件的电池数据；扭矩 / AP `nag`，NOA `blink`；车外温度与电池包温度 `/api/preheat/stats`（10 秒一次）
+- **倒挡车速**：固件把负车速存成无符号数，倒车 10 km/h 会报成 645.36，App 换算回实际车速，方向看挡位
 - **加速度与计时**：由车速变化估算加速度（g）；Plaid 弹射的分段成绩按车速对时间积分估算，误差零点几秒，没有反应时间，仅供娱乐
 - **数据状态**：顶部显示实时（绿）/ 离线显示缓存及几秒前（橙）/ 未连接（红）/ 演示数据（蓝，注明非车辆真实读数）；单项过期、模拟、无数据分别标注
 - **不混入假数据**：连上设备时，缺失的项显示「--」。只有完全离线且无缓存，或在右上角菜单选「演示数据」时，才用模拟工况（含 0–100 约 4 秒的弹射）
@@ -277,7 +290,7 @@ Four tabs: **Status / Features / Bluetooth / Settings**.
 - **Vehicle image:** official Tesla configurator renders for 88 trims across Model Y (Juniper, legacy, Model Y L), Model 3 (Highland, legacy) and Model S / X (2016–2021, 2021+). Pick model, trim, paint and wheels in Settings → Vehicle Appearance; it follows the device's vehicle profile by default
 - The view follows the gear (P front three-quarter, D / N side, R rear three-quarter); large while disconnected, compact beside the title once connected
 - Images need a network connection the first time, are then stored on the device and appear on launch; without a network the built-in model image is shown
-- **Lock Screen / Dynamic Island:** gear badge, vehicle name, battery / range, AP / NOA / torque, online state and frames per second for each bus, NAG / strobe / TLSSC; buses show offline after a disconnect and the activity ends after one minute
+- **Lock Screen / Dynamic Island:** the Vehicle Appearance image (can be turned off on the Settings page), gear badge, vehicle name, battery / range, AP / NOA / torque, online state and frames per second for each bus, NAG / strobe / TLSSC; buses show offline after a disconnect and the activity ends after one minute
 - While the Live Activity is on, the app stays alive in the background with silent audio and keeps polling the device, so the Lock Screen and Dynamic Island stay current (no sound, mixes with other audio). It stops after the device has been offline for 1 minute, when the Live Activity is turned off, or when the app returns to the foreground. This uses some extra battery
 
 #### Firmware-gated pages
@@ -295,7 +308,7 @@ New pages appear only when the firmware supports them:
 
 Tap "Speedometer / Cluster" on the Status page. Turn the phone sideways for the full layout; in portrait it stacks vertically. Everything scales with the screen, from iPhone 17e to 18 Pro Max and iPad.
 
-**Six styles**: pick one under "Style" in the top-right menu, or **swipe left / right** on the cluster (the choice is remembered):
+**Ten styles**: pick one under "Style" in the top-right menu, or **swipe left / right** on the cluster (the choice is remembered):
 
 | Style | What it looks like |
 |---|---|
@@ -305,6 +318,10 @@ Tap "Speedometer / Cluster" on the Status page. Turn the phone sideways for the 
 | Ring | Glowing ring (blue → yellow → red with speed), pack high / low and outside temperature on the left, your vehicle on the right |
 | Minimal | Huge italic speed with an energy bar; temperatures, torque and range in the corners |
 | Track | Red sweep from 12 o'clock for speed, session peak and average on the sides |
+| Classic Dials | Twin needle dials: speed (0–240 km/h) and battery |
+| Retro Digital | Seven-segment speed, rising LED bars and a segmented battery bar |
+| Sunset Drive | Striped sun over a grid road that moves with speed and runs backwards in reverse |
+| Head-Up | Large green digits on black; tap Mirror and lay the phone flat on the dash to reflect it in the windscreen at night |
 
 Common to all styles:
 
@@ -312,6 +329,7 @@ Common to all styles:
 - **Launch**: acceleration is estimated from the speed signal (triggers from about 0.3 g, full at 0.6 g): up to 2.8× flow, a forward lunge of the view, back-to-back pulses and longer speed streaks. After a standing start to 100 km/h the 0–100 time is shown for 10 s
 - **Readouts**: speed, P / R / N / D, AP / NOA, battery, range and torque, laid out per style. No RPM
 - **Data**: speed from `/api/nag/stats` `vehicleSpeedKph` (0x257, on both P4 and T2CAN, 4 Hz); gear `r79.gearName`; battery and range from batt firmware; torque / AP from `nag`, NOA from `blink`; outside and pack temperature from `/api/preheat/stats` (every 10 s)
+- **Speed in reverse**: the firmware stores negative speed as an unsigned number, so reversing at 10 km/h is reported as 645.36; the app converts it back and the gear shows the direction
 - **Acceleration and timing**: g is estimated from the speed signal; Plaid Launch split times integrate speed over time, so they are off by a few tenths, have no reaction time and are for fun only
 - **Data status**: the top bar shows Live (green), Offline · cached with age (orange), Not connected (red) or Demo data (blue, labelled as not real vehicle data); stale, simulated and missing items are marked individually
 - **No fake values while connected**: missing items show "--". Simulated data (including a ~4 s 0–100 launch) is used only when fully offline with no cache, or when Demo data is picked in the top-right menu
