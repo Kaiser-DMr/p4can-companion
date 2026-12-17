@@ -36,6 +36,7 @@ struct CanActivityWidget: Widget {
                             .minimumScaleFactor(0.7)
                     }
                     .padding(.leading, 4)
+                    .unredacted()
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 3) {
@@ -43,6 +44,7 @@ struct CanActivityWidget: Widget {
                         BusSummary(state: state, text: text)
                     }
                     .padding(.trailing, 4)
+                    .unredacted()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
@@ -59,13 +61,14 @@ struct CanActivityWidget: Widget {
                     }
                     .padding(.horizontal, 4)
                     .padding(.top, 2)
+                    .unredacted()
                 }
             } compactLeading: {
-                GearBadge(gear: state.gear, size: 22, text: text)
+                GearBadge(gear: state.gear, size: 22, text: text).unredacted()
             } compactTrailing: {
-                CompactValue(state: state)
+                CompactValue(state: state).unredacted()
             } minimal: {
-                GearBadge(gear: state.gear, size: 22, text: text)
+                GearBadge(gear: state.gear, size: 22, text: text).unredacted()
             }
             .keylineTint(gearTint(state.gear))
         }
@@ -127,6 +130,9 @@ struct LockScreenView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .opacity(isStale ? 0.6 : 1)
+        // 真机上系统会用 placeholder 打码渲染（例如重签描述文件给扩展带上了数据保护权限），
+        // 文字和车图会变成灰块；这里和灵动岛各区域都解除打码。复测用 build/mock/RedactionProbe.swift。
+        .unredacted()
     }
 }
 
