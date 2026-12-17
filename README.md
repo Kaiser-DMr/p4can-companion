@@ -7,7 +7,7 @@
 P4-CAN Universal / T2CAN Universal 的原生 iOS / iPadOS / macOS 控制台<br>
 Native iOS / iPadOS / macOS companion for P4-CAN Universal and T2CAN Universal
 
-[![version](https://img.shields.io/badge/version-3.84%20(109)-34C759?style=flat-square)](https://github.com/Kaiser-DMr/p4can-companion/releases/latest) [![iOS](https://img.shields.io/badge/iOS-17%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![macOS](https://img.shields.io/badge/macOS-14%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![license](https://img.shields.io/badge/license-GPL--3.0-FF9500?style=flat-square)](LICENSE)
+[![version](https://img.shields.io/badge/version-3.85%20(110)-34C759?style=flat-square)](https://github.com/Kaiser-DMr/p4can-companion/releases/latest) [![iOS](https://img.shields.io/badge/iOS-17%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![macOS](https://img.shields.io/badge/macOS-14%2B-007AFF?style=flat-square&logo=apple)](#下载与安装) [![license](https://img.shields.io/badge/license-GPL--3.0-FF9500?style=flat-square)](LICENSE)
 
 **[下载 / Download](https://github.com/Kaiser-DMr/p4can-companion/releases/latest)** · [简体中文](#简体中文) · [English](#english)
 
@@ -29,6 +29,8 @@ Native iOS / iPadOS / macOS companion for P4-CAN Universal and T2CAN Universal
     <td align="center"><img src="docs/screenshots/t2-status.png" width="230" alt="T2CAN 状态页"><br><sub><b>T2CAN 状态</b> · T2CAN Status</sub></td>
   </tr>
 </table>
+
+<p align="center"><img src="docs/screenshots/app-icons.png" width="612" alt="六种 App 图标"><br><b>App 图标 · 6 种配色</b>：极光（默认）、赛道、信号、余烬、暗夜、日光<br><sub>App icons · 6 colorways: Aurora (default), Racing, Signal, Ember, Stealth, Daylight</sub></p>
 
 <p align="center"><b>仪表台 · 9 种码表样式</b>（iPhone 18 Pro Max 横屏，演示数据）<br><sub>Cluster · 9 styles (iPhone 18 Pro Max, landscape, demo data)</sub></p>
 
@@ -93,11 +95,12 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 - **功能**：**灯光**（P4 专属爆闪）→ **功能**（NAG、ISA、DMS、限速、BlinkA、召唤、TLSSC、ALC、踏板、AP 加速/回收、灯光功能、电池预热，以及 R79 AP/状态、车窗、研究捕获、DMS 捕获、Mode H 等实验工具）→ **实验**（R79、FSD、SmartShift、地区、Lane Change、常驻 AP、Developer Test）。两列圆角卡片，支持搜索、长按置顶
 - **蓝牙**：S3XY 按键扫描/配对/连接、单击/双击/长按动作绑定、自动重连、日志导出
 - **App 语言**：简体中文、繁體中文（台湾用语）、English；默认跟随系统，可在「系统 → 语言」单独选择，也可在 iOS「设置 → P4管家 → 语言」指定
-- **系统**：车型卡片与更改车型（P4 5 种 / T2 6 种含 Model S/X）、车辆外观、锁屏/灵动岛实时活动、语言（P4 设备网页 EN/简中/繁中）、无线、外观、刷新间隔、CAN GPIO（仅 P4）、诊断/恢复、OTA 升级、重启、两级重置、恢复出厂、Service Mode、诊断导出
+- **系统**：车型卡片与更改车型（P4 5 种 / T2 6 种含 Model S/X）、车辆外观、App 图标、锁屏/灵动岛实时活动、语言（P4 设备网页 EN/简中/繁中）、无线、外观、刷新间隔、CAN GPIO（仅 P4）、诊断/恢复、OTA 升级、重启、两级重置、恢复出厂、Service Mode、诊断导出
 
 #### 车辆图与实时活动
 
 - **车辆图：** 特斯拉配置器官方车图，覆盖 Model Y（新款、旧款、Model Y L）、Model 3（新款、旧款）、Model S / X（2016–2021、2021 起）共 88 个版本，可在「系统 → 车辆外观」选择车型、版本、车漆与轮毂；默认跟随设备车型
+- **App 图标：** 六种配色，在「系统 → App 图标」更换；每种都适配主屏幕的深色与着色外观
 - 按挡位切换视角（P 斜前方、D / N 侧面、R 斜后方）；未连接时大图，连接后缩小到标题右侧
 - 车图首次显示需要联网，之后保存在本机，启动即显示；无网络时显示内置车型图
 - **锁屏 / 灵动岛：** 「车辆外观」车图（可在系统页关掉）、挡位徽章、车型名、电量 / 续航、AP / NOA / 扭矩、三路总线在线与每秒收帧数、NAG / 爆闪 / TLSSC；断开连接时显示总线离线，1 分钟后结束
@@ -283,11 +286,12 @@ Four tabs: **Status / Features / Bluetooth / Settings**.
 - **Features**: **Lighting** (P4 only) → **Features** (NAG, ISA, DMS, vision speed, BlinkA, Summon, TLSSC, ALC, pedal, AP accel/regen, Lighting Features, preheat, plus lab tools such as R79 AP/status, window, research capture, DMS capture, Mode H) → **Experimental** (R79, FSD, SmartShift, country, lane change, continuous AP, Developer Test). Two-column rounded cards with search and long-press pinning
 - **Bluetooth**: S3XY button scan/pair/connect, single/double/long-press action mapping, auto-reconnect, log export
 - **App language**: Simplified Chinese, Traditional Chinese (Taiwan wording) and English. Follows the iPhone language by default; pick one in Settings → Language or in iOS Settings → P4管家 → Language
-- **Settings**: vehicle profile (5 on P4, 6 on T2 including Model S/X), Vehicle Appearance, Live Activity, language (P4 dashboard EN/简体/繁體), wireless, appearance, refresh interval, CAN GPIO (P4 only), diagnostics/recovery, OTA, reboot, resets, factory reset, Service Mode, diagnostics export
+- **Settings**: vehicle profile (5 on P4, 6 on T2 including Model S/X), Vehicle Appearance, App Icon, Live Activity, language (P4 dashboard EN/简体/繁體), wireless, appearance, refresh interval, CAN GPIO (P4 only), diagnostics/recovery, OTA, reboot, resets, factory reset, Service Mode, diagnostics export
 
 #### Vehicle image and Live Activity
 
 - **Vehicle image:** official Tesla configurator renders for 88 trims across Model Y (Juniper, legacy, Model Y L), Model 3 (Highland, legacy) and Model S / X (2016–2021, 2021+). Pick model, trim, paint and wheels in Settings → Vehicle Appearance; it follows the device's vehicle profile by default
+- **App icon:** six colorways, switchable in Settings → App Icon; each supports the dark and tinted Home Screen appearances
 - The view follows the gear (P front three-quarter, D / N side, R rear three-quarter); large while disconnected, compact beside the title once connected
 - Images need a network connection the first time, are then stored on the device and appear on launch; without a network the built-in model image is shown
 - **Lock Screen / Dynamic Island:** the Vehicle Appearance image (can be turned off on the Settings page), gear badge, vehicle name, battery / range, AP / NOA / torque, online state and frames per second for each bus, NAG / strobe / TLSSC; buses show offline after a disconnect and the activity ends after one minute

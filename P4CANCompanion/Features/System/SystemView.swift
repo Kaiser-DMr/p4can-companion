@@ -66,6 +66,7 @@ struct SystemView: View {
                     case "access": AccessSettingsView()
                     case "tsl9": TSL9View()
                     case "profile": VehicleProfileChangeView()
+                    case "appIcon": AppIconView()
                     default: EmptyView()
                     }
                 }
@@ -740,6 +741,15 @@ private struct AppSection: View {
                         subtitle: L10n.t("状态页车型、车漆与轮毂", "Model, paint and wheels on the status page"),
                         systemImage: "car.side.fill",
                         tint: P4Palette.red)
+            }
+
+            if UIApplication.shared.supportsAlternateIcons {
+                NavigationLink(value: "appIcon") {
+                    IconRow(title: L10n.t("App 图标", "App Icon"),
+                            subtitle: L10n.t("更换主屏幕图标配色", "Change the Home Screen icon colors"),
+                            systemImage: "app.badge.fill",
+                            tint: P4Palette.indigo)
+                }
             }
 
             Toggle(isOn: Binding(
