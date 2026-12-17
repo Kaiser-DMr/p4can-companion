@@ -6,61 +6,46 @@ import WidgetKit
 
 /// 灵动岛 + 锁屏实时活动界面。
 ///
-/// 设计约束（HIG）：
-/// - 锁屏卡片高度不超过 160 pt：车型行、四格指标、三路总线、功能开关四行；
-/// - 灵动岛紧凑区只放挡位与一项关键数值；展开区受高度限制，放车型、指标与总线，功能开关只在锁屏显示；
-/// - 状态同时用图标、文字表达，不单独依赖颜色；深浅色由系统渲染，使用语义色；
+/// 设计约束：
+/// - 只用文字和基本形状，不放图片与 SF Symbols，不加内容过渡：真机上扩展在受限环境里生成画面，
+///   任何一处内容生成失败，整张卡片都会变成灰块或全黑，模拟器不会出现；
+/// - 颜色全部显式指定，不依赖系统材质与深浅色；
+/// - 锁屏卡片高度不超过 160 pt，改动布局后用 build/mock/LockScreenSizeProbe.swift 复测；
 /// - 固件没有上报的数据（电量、续航等）不显示占位假值。
 struct CanActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CanActivityAttributes.self) { context in
             LockScreenView(state: context.state, deviceName: context.attributes.deviceName, isStale: context.isStale)
-                .activitySystemActionForegroundColor(Color.primary)
+                .activityBackgroundTint(Palette.card)
+                .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let state = context.state
-            #if DEBUG
-            // 本地验证：确认活动状态真的解码到了 Widget（挡位 / 总线路数 / 电量）。
-            NSLog("[P4Widget] island gear=%@ buses=%d soc=%@",
-                  state.gear, state.buses.count,
-                  state.batterySoc.map { String(format: "%.0f", $0) } ?? "nil")
-            #endif
             let text = Copy(language: state.language)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        VehicleArt(name: state.vehicleArtwork, variant: state.vehicleVariant)
-                            .frame(width: 84, height: 32, alignment: .leading)
-                        Text(vehicleTitle(state, fallback: context.attributes.deviceName))
-                            .font(.caption2.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                    .padding(.leading, 4)
-                    .unredacted()
+                    GearBadge(gear: state.gear, size: 40, text: text)
+                        .padding(.leading, 4)
+                        .unredacted()
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    TitleBlock(state: state, deviceName: context.attributes.deviceName, isStale: context.isStale, text: text)
+                        .unredacted()
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 3) {
-                        GearBadge(gear: state.gear, size: 34, text: text)
-                        BusSummary(state: state, text: text)
-                    }
-                    .padding(.trailing, 4)
-                    .unredacted()
+                    EnergyBlock(state: state)
+                        .padding(.trailing, 4)
+                        .unredacted()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 8) {
-                        MetricRow(state: state, text: text, compact: true)
+                    VStack(spacing: 6) {
                         if state.buses.isEmpty {
-                            Text(text.waiting)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                            WaitingText(text: text)
                         } else {
-                            HStack(spacing: 6) {
-                                ForEach(state.buses) { BusPill(bus: $0, text: text) }
-                            }
+                            MetricRow(state: state, text: text)
+                            BusRow(buses: state.buses, text: text)
                         }
                     }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 2)
+                    .padding(.top, 4)
                     .unredacted()
                 }
             } compactLeading: {
@@ -82,61 +67,42 @@ struct LockScreenView: View {
     let deviceName: String
     let isStale: Bool
 
-    private var text: Copy { Copy(language: state.language) }
-
     var body: some View {
-        // 系统上限 160 pt，超出部分被裁掉；改动布局后用 build/mock/LockScreenSizeProbe.swift 复测。
-        VStack(spacing: 6) {
-            HStack(alignment: .center, spacing: 10) {
-                VehicleArt(name: state.vehicleArtwork, variant: state.vehicleVariant)
-                    .frame(width: 92, height: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(vehicleTitle(state, fallback: deviceName))
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    HStack(spacing: 4) {
-                        if isStale {
-                            Image(systemName: "clock.badge.exclamationmark")
-                            Text(text.stale)
-                        } else {
-                            BusSummary(state: state, text: text)
-                            Text("· \(state.updatedAt.formatted(date: .omitted, time: .shortened))")
-                        }
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 4)
-                GearBadge(gear: state.gear, size: 36, text: text)
-            }
-
-            if state.buses.isEmpty {
-                // 还没收到设备数据：说明原因，而不是一排横线。
-                Label(text.waiting, systemImage: "antenna.radiowaves.left.and.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        let text = Copy(language: state.language)
+        VStack(spacing: 7) {
+            HStack(spacing: 10) {
+                GearBadge(gear: state.gear, size: 38, text: text)
+                TitleBlock(state: state, deviceName: deviceName, isStale: isStale, text: text)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                MetricRow(state: state, text: text, compact: false)
-
-                HStack(spacing: 6) {
-                    ForEach(state.buses) { BusPill(bus: $0, text: text) }
-                }
+                EnergyBlock(state: state)
             }
-
+            if state.buses.isEmpty {
+                WaitingText(text: text)
+            } else {
+                MetricRow(state: state, text: text)
+                BusRow(buses: state.buses, text: text)
+            }
             FeatureRow(state: state, text: text)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .opacity(isStale ? 0.6 : 1)
-        // 真机上系统会用 placeholder 打码渲染（例如重签描述文件给扩展带上了数据保护权限），
-        // 文字和车图会变成灰块；这里和灵动岛各区域都解除打码。复测用 build/mock/RedactionProbe.swift。
+        .padding(.vertical, 11)
+        // 系统以 placeholder 打码渲染时仍显示真实内容，复测用 build/mock/RedactionProbe.swift。
         .unredacted()
     }
 }
 
 // MARK: - 组件
+
+enum Palette {
+    static let card = Color(red: 0.07, green: 0.07, blue: 0.08)
+    static let cell = Color(red: 0.16, green: 0.16, blue: 0.18)
+    static let label = Color(red: 0.66, green: 0.66, blue: 0.70)
+    static let green = Color(red: 0.19, green: 0.82, blue: 0.35)
+    static let orange = Color(red: 1.00, green: 0.62, blue: 0.04)
+    static let red = Color(red: 1.00, green: 0.27, blue: 0.23)
+    static let blue = Color(red: 0.04, green: 0.52, blue: 1.00)
+    static let gray = Color(red: 0.45, green: 0.45, blue: 0.48)
+}
 
 /// 简体、繁体、英文文案：Widget 扩展拿不到 App 的语言设置，由 App 随状态传入。
 /// 文案条数少，繁体直接手写，不引入 App 里的转换表。
@@ -152,8 +118,6 @@ struct Copy {
 
     var stale: String { t("数据已过期，打开 App 刷新", "資料已過期，打開 App 重新整理", "Out of date. Open the app to refresh.") }
     var waiting: String { t("等待设备数据，确认手机已连上 P4 热点", "等待裝置資料，確認手機已連上 P4 熱點", "Waiting for the device. Check the phone is on the P4 Wi-Fi.") }
-    var battery: String { t("电量", "電量", "Battery") }
-    var range: String { t("续航", "續航", "Range") }
     var torque: String { t("扭矩", "扭矩", "Torque") }
     var active: String { t("已激活", "啟用中", "On") }
     var inactive: String { t("未激活", "未啟用", "Off") }
@@ -176,156 +140,141 @@ struct GearBadge: View {
 
     var body: some View {
         let value = validGear(gear)
-        Text(value ?? "–")
-            .contentTransition(.interpolate)
-            .font(.system(size: size * 0.52, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(gearTint(gear), in: Circle())
-            .accessibilityLabel(text.gear(value))
+        ZStack {
+            Circle().fill(gearTint(gear))
+            Text(value ?? "–")
+                .font(.system(size: size * 0.54, weight: .bold))
+                .foregroundColor(.white)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text.gear(value))
     }
 }
 
-/// 车图：优先内置的本机「车辆外观」侧视图（车型 × 车漆 × 轮毂），其次车型侧视图。
-/// 车图打包在 Widget 资源里，不依赖 App Group，重签方式不影响显示。
-struct VehicleArt: View {
-    let name: String?
-    let variant: String?
+/// 车型名 + 在线总线数与更新时间。
+struct TitleBlock: View {
+    let state: CanActivityAttributes.ContentState
+    let deviceName: String
+    let isStale: Bool
+    let text: Copy
 
     var body: some View {
-        if let variant, UIImage(named: variant) != nil {
-            Image(variant)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .accessibilityHidden(true)
-        } else if let name {
-            Image(name)
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "car.side.fill")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(vehicleTitle(state, fallback: deviceName))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(subtitle)
+                .font(.system(size: 11))
+                .foregroundColor(isStale ? Palette.orange : Palette.label)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    private var subtitle: String {
+        if isStale { return text.stale }
+        let online = state.buses.filter(\.online).count
+        let time = state.updatedAt.formatted(date: .omitted, time: .shortened)
+        return "\(text.buses(online, state.buses.count)) · \(time)"
+    }
+}
+
+/// 电量与续航；固件没有上报电量时不占位。
+struct EnergyBlock: View {
+    let state: CanActivityAttributes.ContentState
+
+    var body: some View {
+        if let soc = state.batterySoc {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(String(format: "%.0f%%", soc))
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundColor(socTint(soc))
+                if let range = state.rangeKm {
+                    Text(String(format: "%.0f km", range))
+                        .font(.system(size: 11))
+                        .foregroundColor(Palette.label)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
         }
     }
 }
 
-/// 四格指标：电量、续航、AP、扭矩；固件没有电量时用 NOA 补位。
+/// AP / NOA / 扭矩三格。
 struct MetricRow: View {
     let state: CanActivityAttributes.ContentState
     let text: Copy
-    let compact: Bool
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(items, id: \.title) { item in
-                VStack(alignment: .leading, spacing: 1) {
-                    Label(item.title, systemImage: item.icon)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(item.tint)
-                        .labelStyle(.titleAndIcon)
-                        .lineLimit(1)
-                    HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        Text(item.value)
-                            .contentTransition(.numericText())
-                            .font(.system(size: compact ? 14 : 15, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        if let unit = item.unit {
-                            Text(unit)
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 5)
-                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            }
+            cell("AP", onOff(state.apActive), tint: state.apActive == true ? Palette.green : .white)
+            cell("NOA", onOff(state.noaActive), tint: state.noaActive == true ? Palette.green : .white)
+            cell(text.torque, state.torque.map { String(format: "%.1f N·m", $0) } ?? "–", tint: .white)
         }
     }
 
-    private struct Item {
-        let title: String
-        let icon: String
-        let value: String
-        let unit: String?
-        let tint: Color
-    }
-
-    private var items: [Item] {
-        var result: [Item] = []
-        if let soc = state.batterySoc {
-            result.append(Item(title: text.battery, icon: batteryIcon(soc), value: String(format: "%.0f", soc), unit: "%",
-                               tint: soc <= 20 ? .red : (soc <= 30 ? .orange : .green)))
-            result.append(Item(title: text.range, icon: "road.lanes", value: state.rangeKm.map { String(format: "%.0f", $0) } ?? "–",
-                               unit: state.rangeKm == nil ? nil : "km", tint: .teal))
-        } else {
-            result.append(Item(title: "NOA", icon: "point.topleft.down.to.point.bottomright.curvepath",
-                               value: onOff(state.noaActive), unit: nil, tint: .teal))
+    private func cell(_ title: String, _ value: String, tint: Color) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundColor(Palette.label)
+            Spacer(minLength: 2)
+            Text(value)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(tint)
         }
-        result.append(Item(title: "AP", icon: "steeringwheel", value: onOff(state.apActive), unit: nil, tint: .blue))
-        result.append(Item(title: text.torque, icon: "gauge.with.dots.needle.50percent",
-                           value: state.torque.map { String(format: "%.1f", $0) } ?? "–",
-                           unit: state.torque == nil ? nil : "N·m", tint: .orange))
-        return result
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Palette.cell))
+        .accessibilityElement(children: .combine)
     }
 
     private func onOff(_ value: Bool?) -> String {
         guard let value else { return "–" }
         return value ? text.active : text.inactive
     }
-
-    private func batteryIcon(_ soc: Double) -> String {
-        switch soc {
-        case ..<13: return "battery.0percent"
-        case ..<38: return "battery.25percent"
-        case ..<63: return "battery.50percent"
-        case ..<88: return "battery.75percent"
-        default: return "battery.100percent"
-        }
-    }
 }
 
-/// 单路总线：在线点 + 总线名 + 每秒收帧数。
-struct BusPill: View {
-    let bus: CanBusActivityState
+/// 各路总线：状态点 + 总线名 + 每秒收帧数；离线时用文字写明，不只靠颜色。
+struct BusRow: View {
+    let buses: [CanBusActivityState]
     let text: Copy
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: bus.online ? "circle.fill" : "xmark.circle.fill")
-                .font(.system(size: bus.online ? 6 : 9))
-                .foregroundStyle(bus.online ? Color.green : Color.red)
-            Text(bus.shortName ?? bus.name)
-                .font(.system(size: 10, weight: .semibold))
+        HStack(spacing: 6) {
+            ForEach(buses) { bus in
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(bus.online ? Palette.green : Palette.red)
+                        .frame(width: 6, height: 6)
+                    Text(bus.shortName ?? bus.name)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(.white)
+                        .layoutPriority(1)
+                    Spacer(minLength: 1)
+                    Text(rate(bus))
+                        .font(.system(size: 10))
+                        .foregroundColor(bus.online ? Palette.label : Palette.red)
+                }
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .layoutPriority(1)
-            Spacer(minLength: 2)
-            Text(rateText)
-                .contentTransition(.numericText())
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .background(Capsule().fill(Palette.cell))
+                .accessibilityElement(children: .combine)
+            }
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .frame(maxWidth: .infinity)
-        .background((bus.online ? Color.green : Color.red).opacity(0.12), in: Capsule())
-        .accessibilityElement(children: .combine)
     }
 
-    private var rateText: String {
+    private func rate(_ bus: CanBusActivityState) -> String {
         guard bus.online else { return text.offline }
         guard let rate = bus.rxPerSecond else { return "" }
         return rate >= 1000 ? String(format: "%.1fk/s", Double(rate) / 1000) : "\(rate)/s"
@@ -338,45 +287,34 @@ struct FeatureRow: View {
     let text: Copy
 
     var body: some View {
-        HStack(spacing: 6) {
-            chip("NAG", icon: "hand.raised.fill", on: state.nagEnabled)
-            chip(text.blink, icon: "light.beacon.max.fill", on: state.blinkEnabled)
-            chip("TLSSC", icon: "car.rear.waves.up.fill", on: state.tlsscEnabled)
+        HStack(spacing: 12) {
+            item("NAG", on: state.nagEnabled)
+            item(text.blink, on: state.blinkEnabled)
+            item("TLSSC", on: state.tlsscEnabled)
             Spacer(minLength: 0)
         }
     }
 
-    private func chip(_ title: String, icon: String, on: Bool) -> some View {
+    private func item(_ title: String, on: Bool) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: icon)
-            Text(title)
+            Text(title).foregroundColor(Palette.label)
+            Text(on ? text.on : text.off).foregroundColor(on ? Palette.blue : Palette.gray)
         }
-        .font(.system(size: 10, weight: .semibold))
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .foregroundStyle(on ? Color.accentColor : Color.secondary)
-        .background((on ? Color.accentColor : Color.secondary).opacity(on ? 0.16 : 0.1), in: Capsule())
-        .accessibilityLabel("\(title) \(on ? text.on : text.off)")
+        .font(.system(size: 11, weight: .medium))
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// 在线总线数（带状态点）。
-struct BusSummary: View {
-    let state: CanActivityAttributes.ContentState
+/// 还没收到设备数据时说明原因。
+struct WaitingText: View {
     let text: Copy
 
     var body: some View {
-        let online = state.buses.filter(\.online).count
-        let total = state.buses.count
-        HStack(spacing: 3) {
-            Circle()
-                .fill(total > 0 && online == total ? Color.green : (online > 0 ? Color.orange : Color.red))
-                .frame(width: 6, height: 6)
-            Text(text.buses(online, total))
-                .monospacedDigit()
-        }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
+        Text(text.waiting)
+            .font(.system(size: 12))
+            .foregroundColor(Palette.label)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -385,20 +323,17 @@ struct CompactValue: View {
     let state: CanActivityAttributes.ContentState
 
     var body: some View {
-        if let soc = state.batterySoc {
-            Text(String(format: "%.0f%%", soc))
-                .contentTransition(.numericText())
-                .font(.caption2.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(soc <= 20 ? Color.red : Color.green)
-        } else {
-            let online = state.buses.filter(\.online).count
-            Text("\(online)/\(state.buses.count)")
-                .font(.caption2.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(online == state.buses.count ? Color.green : Color.orange)
-        }
+        let online = state.buses.filter(\.online).count
+        let value = state.batterySoc.map { String(format: "%.0f%%", $0) } ?? "\(online)/\(state.buses.count)"
+        let tint = state.batterySoc.map(socTint) ?? (online == state.buses.count ? Palette.green : Palette.orange)
+        Text(value)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundColor(tint)
     }
+}
+
+private func socTint(_ soc: Double) -> Color {
+    soc <= 20 ? Palette.red : (soc <= 30 ? Palette.orange : Palette.green)
 }
 
 /// 固件在无挡位信号时上报 UNKNOWN；此时不显示挡位字母。
@@ -410,11 +345,10 @@ private func validGear(_ gear: String) -> String? {
 
 private func gearTint(_ gear: String) -> Color {
     switch validGear(gear) {
-    case "D": return .green
-    case "R": return .orange
-    case "N": return .blue
-    case "P": return Color(.systemGray)
-    default: return Color(.systemGray3)
+    case "D": return Palette.green
+    case "R": return Palette.orange
+    case "N": return Palette.blue
+    default: return Palette.gray
     }
 }
 

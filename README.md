@@ -91,7 +91,7 @@ SwiftUI + UIKit，不是网页套壳；所有状态直接来自设备 HTTP API�
 - **车辆图：** 特斯拉配置器官方车图，覆盖 Model Y（新款、旧款、Model Y L）、Model 3（新款、旧款）、Model S / X（2016–2021、2021 起）共 88 个版本，可在「系统 → 车辆外观」选择车型、版本、车漆与轮毂；默认跟随设备车型
 - 按挡位切换视角（P 斜前方、D / N 侧面、R 斜后方）；未连接时大图，连接后缩小到标题右侧
 - 车图首次显示需要联网，之后保存在本机，启动即显示；无网络时显示内置车型图
-- **锁屏 / 灵动岛：** 「车辆外观」车图、挡位徽章、电量 / 续航 / AP / 扭矩、三路总线在线与每秒收帧数、NAG / 爆闪 / TLSSC；断开连接时显示总线离线，1 分钟后结束
+- **锁屏 / 灵动岛：** 挡位徽章、车型名、电量 / 续航、AP / NOA / 扭矩、三路总线在线与每秒收帧数、NAG / 爆闪 / TLSSC；断开连接时显示总线离线，1 分钟后结束
 - 开着实时活动时，App 切到后台或锁屏后会用静音音频保活，继续轮询设备并更新锁屏与灵动岛（不出声、不打断音乐）；设备离线超过 1 分钟、关闭实时活动或回到前台时自动停止。保活会多一些耗电
 
 #### 按固件显示的页面
@@ -277,7 +277,7 @@ Four tabs: **Status / Features / Bluetooth / Settings**.
 - **Vehicle image:** official Tesla configurator renders for 88 trims across Model Y (Juniper, legacy, Model Y L), Model 3 (Highland, legacy) and Model S / X (2016–2021, 2021+). Pick model, trim, paint and wheels in Settings → Vehicle Appearance; it follows the device's vehicle profile by default
 - The view follows the gear (P front three-quarter, D / N side, R rear three-quarter); large while disconnected, compact beside the title once connected
 - Images need a network connection the first time, are then stored on the device and appear on launch; without a network the built-in model image is shown
-- **Lock Screen / Dynamic Island:** the Vehicle Appearance image, gear badge, battery / range / AP / torque, online state and frames per second for each bus, NAG / strobe / TLSSC; buses show offline after a disconnect and the activity ends after one minute
+- **Lock Screen / Dynamic Island:** gear badge, vehicle name, battery / range, AP / NOA / torque, online state and frames per second for each bus, NAG / strobe / TLSSC; buses show offline after a disconnect and the activity ends after one minute
 - While the Live Activity is on, the app stays alive in the background with silent audio and keeps polling the device, so the Lock Screen and Dynamic Island stay current (no sound, mixes with other audio). It stops after the device has been offline for 1 minute, when the Live Activity is turned off, or when the app returns to the foreground. This uses some extra battery
 
 #### Firmware-gated pages
