@@ -1899,6 +1899,19 @@ struct FeifanNoRebootView: View {
                 Text(L10n.t("缓存车端 0x331 并在每次上电时补发，车机启动就读到改好的配置，不用再重启车机。需要同时打开「封禁车辆」和「TLSSC 恢复」。",
                             "Caches the stock 0x331 and replays it at every power-on so the head unit boots with the patched config. Requires Banned vehicle and TLSSC restore."))
             }
+            // tpms2 起固件带 64 条动作日志：接口存在才显示入口。
+            if environment.endpointValue(P4Route.eapNrStats) != nil {
+                Section {
+                    NavigationLink {
+                        EapNrLogView()
+                    } label: {
+                        Label(L10n.t("动作日志", "Event log"), systemImage: "list.bullet.rectangle")
+                    }
+                } footer: {
+                    Text(L10n.t("每次上电、唤醒、开窗、补发受阻都有记录，P 挡热重启时看这里。", "Every power-up, wake, window and blocked replay is logged; check here after a restart in Park."))
+                }
+            }
+
             Section(L10n.t("状态", "Status")) {
                 FWStatusRows(rows: [
                     (L10n.t("前提", "Prerequisite"),
@@ -1950,6 +1963,7 @@ struct FeifanNoRebootView: View {
     }
 
     private func poll() async {
+        await environment.refreshEndpoint(P4Route.eapNrStats)
         while !Task.isCancelled {
             await environment.refreshEndpoint(P4Route.feifanStatus)
             try? await Task.sleep(for: .seconds(2))

@@ -56,6 +56,10 @@ enum P4Route {
     /// baicyber/P4can-No-Reboot（v3.29.3 分支）：「更多功能」整页与 TLSSC 免重启开关。
     static let feifanStatus = "/api/feifan/status"
     static let feifanConfig = "/api/feifan/config"
+    /// baicyber tpms2 起：四轮胎压（0x31F / 0x219 只读解码）；更早的固件固定回 503
+    static let feifanGauge = "/api/feifan/gauge"
+    /// baicyber tpms2 起：TLSSC 免重启状态 + 64 条动作日志
+    static let eapNrStats = "/api/eap-nr/stats"
     /// baicyber v3.29.3-cap1 起：前排座椅调节 / 记忆（状态在 feifan/status.seat）
     static let seatAction = "/api/seat/action"
     /// baicyber：独立抓包（只读，不发帧）

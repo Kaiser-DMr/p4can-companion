@@ -52,11 +52,12 @@ struct DashboardView: View {
                 // 本地联调：SIMCTL_CHILD_P4CAN_SCROLL=bottom 时自动滚到底部（便于截图核对）
                 .task {
                     let anchor = ProcessInfo.processInfo.environment["P4CAN_SCROLL"] ?? ""
-                    guard ["bottom", "trend", "can"].contains(anchor) else { return }
+                    guard ["bottom", "trend", "can", "tpms"].contains(anchor) else { return }
                     try? await Task.sleep(for: .seconds(2))
                     switch anchor {
                     case "trend": proxy.scrollTo("p4trend", anchor: .top)
                     case "can": proxy.scrollTo("p4can", anchor: .top)
+                    case "tpms": proxy.scrollTo("p4tpms", anchor: .top)
                     default: proxy.scrollTo("p4bottom", anchor: .bottom)
                     }
                 }
@@ -83,6 +84,7 @@ struct DashboardView: View {
         DashboardKPIGrid()
         DashboardClusterEntry()
         DashboardBatteryCard()
+        DashboardTPMSCard().id("p4tpms")
         DashboardQuickStrip()
         DashboardCanBusCard().id("p4can")
         DashboardTrendCard().id("p4trend")
@@ -351,6 +353,15 @@ enum DashboardChipTemp {
         if value >= 85 { return .err }
         if value >= 70 { return .warn }
         return .ok
+    }
+}
+
+/// 胎压卡：只有固件能解码胎压（baicyber tpms2 起）才出现；数据随元数据轮次读取（AppEnvironment）。
+private struct DashboardTPMSCard: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        if TPMSCard.isAvailable(environment) { TPMSCard() }
     }
 }
 

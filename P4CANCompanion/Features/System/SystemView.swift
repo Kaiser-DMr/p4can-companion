@@ -61,6 +61,7 @@ struct SystemView: View {
                     case "changelog": FirmwareChangelogView()
                     case "service": ServiceModeView()
                     case "feifanNoReboot": FeifanNoRebootView()
+                    case "eapNrLog": EapNrLogView()
                     case "capture": CaptureView()
                     case "rebootRecord": RebootRecordView()
                     case "access": AccessSettingsView()

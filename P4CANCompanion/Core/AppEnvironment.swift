@@ -103,6 +103,8 @@ final class AppEnvironment {
     /// 连接密码状态（baicyber lockfix1 起）。nil = 固件没有这套接口。
     private(set) var accessStatus: P4AccessStatus?
     private(set) var accessSupported: Bool?
+    /// 胎压接口能解码（tpms2 起）。false = 旧固件固定 503。
+    private(set) var gaugeSupported: Bool?
     /// 需要用户输入连接密码：自动续会话失败后置 true，根视图据此弹登录。
     var needsAccessLogin = false
     /// 正在续会话：避免多个 401 同时触发多次登录。
@@ -495,6 +497,7 @@ final class AppEnvironment {
         captureSupported = nil
         accessStatus = nil
         accessSupported = nil
+        gaugeSupported = nil
         needsAccessLogin = false
         moduleSwitchSupported = nil
         rebootRecordSupported = nil
@@ -574,6 +577,9 @@ final class AppEnvironment {
         let wantsChipTemp = includeMeta && chipTempSupported == true
         async let chipTempTask: P4JSON? = wantsChipTemp
             ? try? await currentClient.get(P4Route.systemChipTemp) : nil
+        // 胎压（baicyber tpms2）：feifan 固件才读；旧固件回 503 就记下不支持，不再请求。
+        let wantsGauge = includeMeta && feifanSupported == true && gaugeSupported != false
+        async let gaugeTask: P4JSON?? = wantsGauge ? await fetchOptional(P4Route.feifanGauge, using: currentClient) : nil
 
         let snapshot = await snapshotTask
         let profile = await profileTask
@@ -585,7 +591,16 @@ final class AppEnvironment {
         let das = await dasTask
         let nagCfg = await nagConfigTask
         let chipTemp = await chipTempTask
+        let gauge = await gaugeTask
         guard isCurrent(currentClient) else { return }
+        if let gauge {
+            if let value = gauge, value.objectValue?["tpms"] != nil {
+                storeEndpoint(P4Route.feifanGauge, value)
+                setIfChanged(\.gaugeSupported, true)
+            } else if gauge == nil || gauge?.objectValue?["tpms"] == nil {
+                if gaugeSupported == nil { setIfChanged(\.gaugeSupported, false) }
+            }
+        }
 
         if let snapshot {
             if let fast = snapshot["fast"]?.objectValue { setIfChanged(\.fastGroups, fast) }
@@ -890,6 +905,17 @@ final class AppEnvironment {
         let value = object["seen"]?.boolValue == true ? object["chipTempC"]?.doubleValue : nil
         let rounded = value.map { ($0 * 10).rounded() / 10 }
         setIfChanged(\.chipTempC, rounded.flatMap { $0.isFinite ? $0 : nil })
+    }
+
+    /// 读一个可选端点：成功 → .some(value)；设备明确拒绝（4xx/5xx）→ .some(nil)；网络错误 → nil（不下结论）。
+    private func fetchOptional(_ path: String, using client: P4APIClient) async -> P4JSON?? {
+        do {
+            return .some(try await client.get(path))
+        } catch let error as P4APIError where error.status != nil {
+            return .some(nil)
+        } catch {
+            return nil
+        }
     }
 
     private func probeEndpoint(_ path: String, using client: P4APIClient) async -> Bool? {
