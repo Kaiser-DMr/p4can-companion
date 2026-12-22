@@ -202,7 +202,7 @@ struct ModuleSwitchRow: View {
 
     var body: some View {
         Button { confirming = enabled != nil } label: {
-            IconRow(title: L10n.t("模块总开关", "Module switch"), subtitle: subtitle,
+            IconRow(title: L10n.t("功能开关", "Feature Switch"), subtitle: subtitle,
                     systemImage: "power", tint: enabled == false ? P4Palette.red : P4Palette.green)
         }
         .buttonStyle(.plain)
@@ -225,8 +225,8 @@ struct ModuleSwitchRow: View {
     private var subtitle: String {
         if let error { return error }
         switch enabled {
-        case true?: return L10n.t("已启用 · 点按可在 P 挡停用", "Enabled · tap to disable in Park")
-        case false?: return L10n.t("已停用 · 蓝牙与诊断仍可用", "Disabled · Bluetooth and diagnostics still work")
+        case true?: return L10n.t("模块总开关 · 已启用 · 点按可在 P 挡停用", "Module master switch · enabled · tap to disable in Park")
+        case false?: return L10n.t("模块总开关 · 已停用 · 蓝牙与诊断仍可用", "Module master switch · disabled · Bluetooth and diagnostics still work")
         case nil: return L10n.t("读取中…", "Loading…")
         }
     }

@@ -24,7 +24,7 @@ struct RearFogStrobeView: View {
     private var intervalMs: Int { Int(object["intervalMs"]?.intValue ?? 100) }
     private var templateValid: Bool { object["templateValid"]?.boolValue ?? false }
     private var setupMode: Bool { object["setupMode"]?.boolValue ?? false }
-    /// 触发方式：0 = 手动（App/网页按钮），1 = 滚轮手势（按住右滚轮 + 左滚轮向下）。
+    /// 触发方式：0 = 双击左滚轮（默认，0x3C2 page1 swcLeftPressed 上升沿 ×2），1 = 手动（仅 App/网页按钮）。
     /// 只有 3.35.3-sru1-all 起的固件返回 `trigger`；旧固件不显示触发方式分区。
     private var configSupported: Bool { object["trigger"] != nil }
     private var triggerMode: Int { Int(object["trigger"]?.intValue ?? 0) }
@@ -77,19 +77,19 @@ struct RearFogStrobeView: View {
                         get: { triggerMode },
                         set: { value in Task { await setTrigger(value) } }
                     )) {
-                        Text(L10n.t("手动", "Manual")).tag(0)
-                        Text(L10n.t("滚轮手势", "Scroll-wheel gesture")).tag(1)
+                        Text(L10n.t("双击左滚轮", "Double-press left wheel")).tag(0)
+                        Text(L10n.t("手动", "Manual")).tag(1)
                     }
                     .pickerStyle(.segmented)
                     .disabled(busy)
                 } header: {
                     Text(L10n.t("触发方式", "Trigger"))
                 } footer: {
-                    Text(triggerMode == 1
-                         ? L10n.t("按住右滚轮，并把左滚轮向下滚（0x3C2 page1），触发一次 \(gestureFlashes) 下、\(gestureHalfMs) ms 半周期的连闪。本页「开始爆闪」按钮仍然可用。设置保存在设备里，断电不丢。",
-                                  "Hold the right scroll wheel and scroll the left wheel down (0x3C2 page1) to run \(gestureFlashes) flashes at a \(gestureHalfMs) ms half-period. The manual Start button still works. Stored on the device.")
-                         : L10n.t("手动：由 App 或固件网页的按钮触发，单次最长 30 秒。改为「滚轮手势」后，还会响应按住右滚轮 + 左滚轮向下滚。",
-                                  "Manual: started from the App or firmware web page, up to 30 s. Choose Scroll-wheel gesture to also respond to holding the right wheel and scrolling the left wheel down."))
+                    Text(triggerMode == 0
+                         ? L10n.t("快速按两下左滚轮（0x3C2 page1 左侧滚轮按压位），触发一次 \(gestureFlashes) 下、\(gestureHalfMs) ms 半周期的连闪；爆闪中再双击一次立即停止。本页「开始爆闪」按钮仍然可用。设置保存在设备里，断电不丢。",
+                                  "Double-press the left scroll wheel (0x3C2 page1 left-wheel press bit) to run \(gestureFlashes) flashes at a \(gestureHalfMs) ms half-period; double-press again while strobing to stop. The manual Start button still works. Stored on the device.")
+                         : L10n.t("手动：仅由 App 或固件网页的按钮触发，单次最长 30 秒。改为「双击左滚轮」后，还会响应快速按两下左滚轮。",
+                                  "Manual: started only from the App or firmware web page, up to 30 s. Choose Double-press left wheel to also respond to two quick presses of the left scroll wheel."))
                 }
             }
 
@@ -132,8 +132,8 @@ struct RearFogStrobeView: View {
                 // 顶部圆环下方已有「待机 / 爆闪中」胶囊，这里不再重复状态行。
                 if configSupported {
                     LabeledContent(L10n.t("触发方式", "Trigger"),
-                                   value: triggerMode == 1 ? L10n.t("滚轮手势", "Scroll-wheel gesture") : L10n.t("手动", "Manual"))
-                    if triggerMode == 1 {
+                                   value: triggerMode == 0 ? L10n.t("双击左滚轮", "Double-press left wheel") : L10n.t("手动", "Manual"))
+                    if triggerMode == 0 {
                         LabeledContent(L10n.t("手势次数", "Gesture count"), value: "\(gestureCount)")
                     }
                 }
