@@ -445,8 +445,15 @@ struct UnlimitedSummonView: View {
     @State private var busy = false
     @State private var confirming = false
 
+    /// baicyber 固件：状态在 `/api/feifan/status` 的 `sru` 段，写入 `feifan/config?id=sru`。
+    /// 主线固件（3.35.3-sru1）：状态是 `/api/sru/stats` 的扁平对象，写入 `sru/config?enabled=`。
+    private var usesFeifan: Bool { environment.feifanSupported == true }
+    private var statusPath: String { usesFeifan ? P4Route.feifanStatus : P4Route.sruStats }
+
     private var sru: [String: P4JSON] {
-        environment.endpointValue(P4Route.feifanStatus)?.objectValue?["sru"]?.objectValue ?? [:]
+        let value = environment.endpointValue(statusPath)
+        if usesFeifan { return value?.objectValue?["sru"]?.objectValue ?? [:] }
+        return value?.objectValue ?? [:]
     }
     private var enabled: Bool { sru["enabled"]?.boolValue ?? false }
 
@@ -480,6 +487,10 @@ struct UnlimitedSummonView: View {
                 LabeledContent(L10n.t("已改写 / 跳过", "Rewritten / skipped"),
                                value: "\(int(sru["modified"])) / \(int(sru["skipped"]))")
                 LabeledContent(L10n.t("心跳", "Heartbeat"), value: "\(int(sru["hb"]))")
+                if let fail = sru["txFail"]?.intValue, fail > 0 {
+                    LabeledContent(L10n.t("发送失败 / 忙", "TX failed / busy"),
+                                   value: "\(fail) / \(int(sru["txBusy"]))")
+                }
             }
             .font(.subheadline)
         }
@@ -500,9 +511,9 @@ struct UnlimitedSummonView: View {
             Text(L10n.t("召唤时车认为手机就在旁边，可能开出视线范围。设置保存在设备里，断电不丢。",
                         "During Summon the car believes the phone is right beside it. The setting is stored on the device and survives power loss."))
         }
-        .task {
+        .task(id: environment.feifanSupported == true) {
             while !Task.isCancelled {
-                await environment.refreshEndpoint(P4Route.feifanStatus)
+                await environment.refreshEndpoint(statusPath)
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -511,7 +522,18 @@ struct UnlimitedSummonView: View {
     private func set(_ on: Bool) async {
         busy = true
         defer { busy = false }
-        _ = await feifanSet(environment, id: "sru", on: on)
+        if usesFeifan {
+            _ = await feifanSet(environment, id: "sru", on: on)
+            return
+        }
+        do {
+            let reply = try await environment.api.post(P4Route.sruConfig,
+                                                       query: [P4Param("enabled", on ? "1" : "0")])
+            environment.storeEndpoint(P4Route.sruStats, reply)
+            Haptics.impact()
+        } catch {
+            environment.toast = P4Toast(message: AppEnvironment.friendly(error), style: .failure)
+        }
     }
 
     private var stateText: String {

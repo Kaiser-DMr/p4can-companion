@@ -60,7 +60,7 @@ enum FeatureSupport {
     static let t2Unsupported: Set<String> = [
         "headlight", "rearFog", "lighting", "canGpio",
         "smartShift", "r79Timing", "heartbeat",
-        "devTest", "summonVersion",
+        "devTest", "summonVersion", "unlimitedSummon",
     ]
 
     static func supports(_ moduleID: String, family: DeviceFamily) -> Bool {

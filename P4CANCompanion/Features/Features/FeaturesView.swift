@@ -61,9 +61,13 @@ struct FeaturesView: View {
                 return environment.v356Supported == true
             }
             if module.id == "preheat" { return environment.newFeaturesSupported == true }
-            // baicyber 专有：座椅、无限距离召唤都挂在 /api/feifan/status 上。
-            if module.id == "seat" || module.id == "unlimitedSummon" {
+            // 座椅是 baicyber 专有（/api/feifan/status）；无限距离召唤两条线都有：
+            // 主线固件走 /api/sru/*（sruSupported），baicyber 走 feifan/status 的 sru 段。
+            if module.id == "seat" {
                 return environment.feifanSupported == true
+            }
+            if module.id == "unlimitedSummon" {
+                return environment.feifanSupported == true || environment.sruSupported == true
             }
             if module.id == "experimental" {
                 return environment.doorHazardSupported == true || environment.beltMuteSupported == true

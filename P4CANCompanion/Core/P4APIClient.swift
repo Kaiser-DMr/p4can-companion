@@ -60,6 +60,11 @@ enum P4Route {
     static let feifanGauge = "/api/feifan/gauge"
     /// baicyber tpms2 起：TLSSC 免重启状态 + 64 条动作日志
     static let eapNrStats = "/api/eap-nr/stats"
+    /// 主线固件（P4CAN Universal 3.35.3 + eapnr7）：无限距离召唤（SRU）
+    /// GET  /api/sru/stats  → {ok,enabled,supported,carValid,carAgeMs,goalValid,goalM,stockM,outM,...}
+    /// POST /api/sru/config?enabled=1|0
+    static let sruStats = "/api/sru/stats"
+    static let sruConfig = "/api/sru/config"
     /// baicyber v3.29.3-cap1 起：前排座椅调节 / 记忆（状态在 feifan/status.seat）
     static let seatAction = "/api/seat/action"
     /// baicyber：独立抓包（只读，不发帧）

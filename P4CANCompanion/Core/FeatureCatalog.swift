@@ -419,9 +419,9 @@ FeatureModule(
 FeatureModule(
             id: "unlimitedSummon",
             title: "无限距离召唤",
-            summary: "把手机坐标换成车自己的坐标，召唤不受原厂距离限制（baicyber 固件）。",
+            summary: "把手机坐标换成车自己的坐标，召唤不受原厂距离限制（3.35.3-sru1 / baicyber 固件）。",
             titleEN: "Unlimited Summon",
-            summaryEN: "Replaces the phone position with the car's own so Summon has no factory range limit (baicyber firmware).",
+            summaryEN: "Replaces the phone position with the car's own so Summon has no factory range limit (3.35.3-sru1 / baicyber firmware).",
             icon: "location.circle",
             section: .driving,
             statsPath: P4Route.feifanStatus,
