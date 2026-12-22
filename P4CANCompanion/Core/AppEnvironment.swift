@@ -92,6 +92,8 @@ final class AppEnvironment {
     private(set) var feifanSupported: Bool?
     /// 主线固件（本仓库 3.35.3 + eapnr7 起）的无限距离召唤接口 `/api/sru/*` 是否存在。
     private(set) var sruSupported: Bool?
+    /// 官方线 /api/seat/stats 是否存在（v3.39.0 基线起；baicyber 仍读 feifan/status.seat）。
+    private(set) var seatSupported: Bool?
     /// 单个接口是否存在。以前用预热接口代表整组 v3.35.2 功能，但 baicyber v3.29.3 分支
     /// 有预热、SmartShift、CAN GPIO，却没有 FSD、R79 计时和维护模式：整组判定会留下点进去全是 404 的入口。
     private(set) var smartShiftSupported: Bool?
@@ -490,6 +492,7 @@ final class AppEnvironment {
         lightingSupported = nil
         feifanSupported = nil
         sruSupported = nil
+        seatSupported = nil
         smartShiftSupported = nil
         fsdSupported = nil
         r79TimingSupported = nil
@@ -642,6 +645,7 @@ final class AppEnvironment {
                 await probeCapability(\.lightingSupported, path: P4Route.lightingStats, using: currentClient)
                 await probeCapability(\.feifanSupported, path: P4Route.feifanStatus, using: currentClient)
                 await probeCapability(\.sruSupported, path: P4Route.sruStats, using: currentClient)
+                await probeCapability(\.seatSupported, path: P4Route.seatStats, using: currentClient)
                 await probeCapability(\.v356Supported, path: P4Route.developerTestStats, using: currentClient)
                 await probeCapability(\.dashboardLanguageSupported, path: P4Route.dashboardLanguage, using: currentClient)
                 await probeCapability(\.wifiUplinkSupported, path: P4Route.wifiUplink, using: currentClient)

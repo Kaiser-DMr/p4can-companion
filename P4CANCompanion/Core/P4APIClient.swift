@@ -66,7 +66,10 @@ enum P4Route {
     static let sruStats = "/api/sru/stats"
     static let sruConfig = "/api/sru/config"
     /// baicyber v3.29.3-cap1 起：前排座椅调节 / 记忆（状态在 feifan/status.seat）
+    /// v3.39.0 官方线：状态/配置在 `/api/seat/stats`、`/api/seat/config`，动作仍走 action。
     static let seatAction = "/api/seat/action"
+    static let seatStats = "/api/seat/stats"
+    static let seatConfig = "/api/seat/config"
     /// baicyber：独立抓包（只读，不发帧）
     static let captureStatus = "/api/capture/status"
     static let captureStart = "/api/capture/start"

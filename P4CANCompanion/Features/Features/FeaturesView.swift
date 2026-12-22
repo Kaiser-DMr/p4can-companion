@@ -67,7 +67,7 @@ struct FeaturesView: View {
             // 座椅是 baicyber 专有（/api/feifan/status）；无限距离召唤两条线都有：
             // 主线固件走 /api/sru/*（sruSupported），baicyber 走 feifan/status 的 sru 段。
             if module.id == "seat" {
-                return environment.feifanSupported == true
+                return environment.feifanSupported == true || environment.seatSupported == true
             }
             if module.id == "unlimitedSummon" {
                 return environment.feifanSupported == true || environment.sruSupported == true

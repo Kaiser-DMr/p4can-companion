@@ -121,8 +121,13 @@ struct SeatControlView: View {
         }
     }
 
+    /// baicyber：`feifan/status` 的 `seat` 段；官方线（v3.39.0 基线）：独立 `/api/seat/stats`。
+    private var usesFeifanSeat: Bool { environment.feifanSupported == true }
     private var seat: [String: P4JSON] {
-        environment.endpointValue(P4Route.feifanStatus)?.objectValue?["seat"]?.objectValue ?? [:]
+        if usesFeifanSeat {
+            return environment.endpointValue(P4Route.feifanStatus)?.objectValue?["seat"]?.objectValue ?? [:]
+        }
+        return environment.endpointValue(P4Route.seatStats)?.objectValue ?? [:]
     }
     private var current: [String: P4JSON] { seat[side.key]?.objectValue ?? [:] }
     private var supported: Bool { seat["supported"]?.boolValue ?? false }
@@ -217,11 +222,11 @@ struct SeatControlView: View {
             Section {
                 Toggle(L10n.t("有人上车自动回位", "Auto recall when occupied"),
                        isOn: Binding(get: { autoRecall }, set: { value in
-                           Task { busy = true; _ = await feifanSet(environment, id: "seatAuto", on: value); busy = false }
+                           Task { busy = true; await setSeatConfig(auto: value, unoccupied: nil); busy = false }
                        }))
                 Toggle(L10n.t("下车后退回「无人」位", "Return when unoccupied"),
                        isOn: Binding(get: { returnUnoccupied }, set: { value in
-                           Task { busy = true; _ = await feifanSet(environment, id: "seatRet", on: value); busy = false }
+                           Task { busy = true; await setSeatConfig(auto: nil, unoccupied: value); busy = false }
                        }))
             } header: {
                 Text(L10n.t("自动", "Automatic"))
@@ -373,16 +378,39 @@ struct SeatControlView: View {
     }
 
     /// 动作回复里带最新的 `seat` 对象：直接并进 feifan/status 缓存，不用再等下一轮轮询。
+    private func setSeatConfig(auto: Bool?, unoccupied: Bool?) async {
+        if usesFeifanSeat {
+            if let auto { _ = await feifanSet(environment, id: "seatAuto", on: auto) }
+            if let unoccupied { _ = await feifanSet(environment, id: "seatRet", on: unoccupied) }
+            return
+        }
+        var query: [P4Param] = []
+        if let auto { query.append(P4Param("auto", auto ? "1" : "0")) }
+        if let unoccupied { query.append(P4Param("returnUnoccupied", unoccupied ? "1" : "0")) }
+        guard !query.isEmpty else { return }
+        do {
+            let reply = try await environment.api.post(P4Route.seatConfig, query: query)
+            environment.storeEndpoint(P4Route.seatStats, reply)
+            Haptics.impact()
+        } catch {
+            environment.toast = P4Toast(message: AppEnvironment.friendly(error), style: .failure)
+        }
+    }
+
     private func store(_ reply: P4JSON) {
-        guard let fresh = reply.objectValue?["seat"],
-              var status = environment.endpointValue(P4Route.feifanStatus)?.objectValue else { return }
-        status["seat"] = fresh
-        environment.storeEndpoint(P4Route.feifanStatus, .object(status))
+        guard let fresh = reply.objectValue?["seat"] else { return }
+        if usesFeifanSeat {
+            guard var status = environment.endpointValue(P4Route.feifanStatus)?.objectValue else { return }
+            status["seat"] = fresh
+            environment.storeEndpoint(P4Route.feifanStatus, .object(status))
+        } else {
+            environment.storeEndpoint(P4Route.seatStats, fresh)
+        }
     }
 
     private func poll() async {
         while !Task.isCancelled {
-            await environment.refreshEndpoint(P4Route.feifanStatus)
+            await environment.refreshEndpoint(usesFeifanSeat ? P4Route.feifanStatus : P4Route.seatStats)
             try? await Task.sleep(for: .milliseconds(1500))
         }
     }
