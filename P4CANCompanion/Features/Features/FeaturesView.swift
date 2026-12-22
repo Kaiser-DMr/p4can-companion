@@ -15,6 +15,9 @@ struct FeaturesView: View {
 
     @State private var isaEnabled: Bool?
     @State private var dmsEnabled: Bool?
+    /// 无限距离召唤（SRU）内联开关；nil = 设备没上报（或旧固件无此接口）。
+    @State private var sruEnabled: Bool?
+    @State private var confirmSru = false
     @State private var busyID: String?
     /// 内联开关的乐观值：点下立即变化，设备回读后清除。
     @State private var gateOverrides: [String: Bool] = [:]
@@ -172,14 +175,26 @@ struct FeaturesView: View {
         .task {
             await loadConfigToggles()
             await loadStrobeStates()
+            await loadSruToggle()
         }
         .task {
-            // ISA / DMS 的状态不在 snapshot 里，灯光运行态同理，单独慢轮询。
+            // ISA / DMS 的状态不在 snapshot 里，灯光运行态与无限距离召唤同理，单独慢轮询。
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(4))
                 await loadConfigToggles()
                 await loadStrobeStates()
+                await loadSruToggle()
             }
+        }
+        .confirmationDialog(L10n.t("打开无限距离召唤？", "Turn on Unlimited Summon?"),
+                            isPresented: $confirmSru, titleVisibility: .visible) {
+            Button(L10n.t("我会全程看着车，打开", "I will watch the car. Turn on"), role: .destructive) {
+                setSruInline(true)
+            }
+            Button(L10n.t("取消", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(L10n.t("召唤时车会认为手机就在旁边，可能开出视线范围。设置保存在设备里，断电不丢。",
+                        "During Summon the car believes the phone is right beside it and may drive out of sight. The setting is stored on the device and survives power loss."))
         }
         .task {
             #if DEBUG
@@ -317,6 +332,18 @@ struct FeaturesView: View {
                 ) { newValue in
                     submitInline(module.id, label: L10n.t("禁用驾驶员监控", "Driver Monitoring"),
                                  path: P4Route.dmsConfig, enabled: newValue)
+                }
+            } else if module.id == "unlimitedSummon" {
+                FeatureCard(
+                    icon: module.icon,
+                    title: module.localizedTitle,
+                    subtitle: module.localizedSummary,
+                    tint: module.section.tint,
+                    toggle: $sruEnabled,
+                    toggleBusy: busyID == module.id,
+                    toggleDisabled: environment.isBusy
+                ) { newValue in
+                    if newValue { confirmSru = true } else { setSruInline(false) }
                 }
             } else {
                 NavigationLink {
@@ -500,6 +527,46 @@ struct FeaturesView: View {
         }
         if dmsEnabled == nil, let value = cache["dms"]?.objectValue?["enabled"]?.boolValue {
             dmsEnabled = value
+        }
+    }
+
+    /// 无限距离召唤内联开关：主线固件读 `/api/sru/stats`，baicyber 读 `/api/feifan/status` 的 `sru` 段。
+    private func loadSruToggle() async {
+        let useFeifan = environment.feifanSupported == true
+        guard useFeifan || environment.sruSupported == true else { return }
+        let path = useFeifan ? P4Route.feifanStatus : P4Route.sruStats
+        guard let value = await environment.refreshEndpoint(path) else { return }
+        let sru = useFeifan ? value.objectValue?["sru"]?.objectValue : value.objectValue
+        if let enabled = sru?["enabled"]?.boolValue {
+            if sruEnabled != enabled { sruEnabled = enabled }
+        }
+    }
+
+    /// 卡片上的无限距离召唤开关：打开前由确认弹窗承接；写入成功后回读设备状态。
+    private func setSruInline(_ on: Bool) {
+        busyID = "unlimitedSummon"
+        let useFeifan = environment.feifanSupported == true
+        if !useFeifan { sruEnabled = on }
+        Task {
+            if useFeifan {
+                let ok = await feifanSet(environment, id: "sru", on: on)
+                if ok { sruEnabled = on } else { await loadSruToggle() }
+            } else {
+                let ok = await environment.command(L10n.t("无限距离召唤", "Unlimited Summon"),
+                                                   path: P4Route.sruConfig,
+                                                   query: [P4Param("enabled", on ? "1" : "0")])
+                if ok {
+                    if let reply = await environment.refreshEndpoint(P4Route.sruStats),
+                       let enabled = reply.objectValue?["enabled"]?.boolValue {
+                        sruEnabled = enabled
+                    } else {
+                        sruEnabled = on
+                    }
+                } else {
+                    await loadSruToggle()
+                }
+            }
+            busyID = nil
         }
     }
 

@@ -187,6 +187,7 @@ enum P4Route {
     static let headlightStrobeStop = "/api/headlight-strobe/stop"
     // 后雾灯爆闪（固件 rear_fog_strobe.h）
     static let rearFogStrobeStats = "/api/rear-fog-strobe/stats"
+    static let rearFogStrobeConfig = "/api/rear-fog-strobe/config"
     static let rearFogStrobeStart = "/api/rear-fog-strobe/start"
     static let rearFogStrobeStop = "/api/rear-fog-strobe/stop"
 

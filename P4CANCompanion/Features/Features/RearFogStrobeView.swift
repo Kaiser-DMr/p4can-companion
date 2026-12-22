@@ -24,6 +24,13 @@ struct RearFogStrobeView: View {
     private var intervalMs: Int { Int(object["intervalMs"]?.intValue ?? 100) }
     private var templateValid: Bool { object["templateValid"]?.boolValue ?? false }
     private var setupMode: Bool { object["setupMode"]?.boolValue ?? false }
+    /// 触发方式：0 = 手动（App/网页按钮），1 = 滚轮手势（按住右滚轮 + 左滚轮向下）。
+    /// 只有 3.35.3-sru1-all 起的固件返回 `trigger`；旧固件不显示触发方式分区。
+    private var configSupported: Bool { object["trigger"] != nil }
+    private var triggerMode: Int { Int(object["trigger"]?.intValue ?? 0) }
+    private var gestureFlashes: Int { Int(object["gestureFlashes"]?.intValue ?? 20) }
+    private var gestureHalfMs: Int { Int(object["gestureHalfMs"]?.intValue ?? 100) }
+    private var gestureCount: Int { Int(object["gestureCount"]?.intValue ?? 0) }
 
     private var progress: Double {
         guard isActive else { return 0 }
@@ -51,6 +58,7 @@ struct RearFogStrobeView: View {
         case "USER_STOP": return L10n.t("手动停止", "Stopped manually")
         case "TIMEOUT": return L10n.t("30 秒到时自动停止", "Auto-stopped after 30 s")
         case "NO_FRAME": return L10n.t("收不到整车 0x273，已停止", "Stopped: no 0x273 from the car")
+        case "BURST_DONE": return L10n.t("手势连闪完成", "Gesture burst finished")
         default: return L10n.t("—", "—")
         }
     }
@@ -61,6 +69,28 @@ struct RearFogStrobeView: View {
                 countdownCard
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
+            }
+
+            if configSupported {
+                Section {
+                    Picker(L10n.t("触发方式", "Trigger"), selection: Binding(
+                        get: { triggerMode },
+                        set: { value in Task { await setTrigger(value) } }
+                    )) {
+                        Text(L10n.t("手动", "Manual")).tag(0)
+                        Text(L10n.t("滚轮手势", "Scroll-wheel gesture")).tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(busy)
+                } header: {
+                    Text(L10n.t("触发方式", "Trigger"))
+                } footer: {
+                    Text(triggerMode == 1
+                         ? L10n.t("按住右滚轮，并把左滚轮向下滚（0x3C2 page1），触发一次 \(gestureFlashes) 下、\(gestureHalfMs) ms 半周期的连闪。本页「开始爆闪」按钮仍然可用。设置保存在设备里，断电不丢。",
+                                  "Hold the right scroll wheel and scroll the left wheel down (0x3C2 page1) to run \(gestureFlashes) flashes at a \(gestureHalfMs) ms half-period. The manual Start button still works. Stored on the device.")
+                         : L10n.t("手动：由 App 或固件网页的按钮触发，单次最长 30 秒。改为「滚轮手势」后，还会响应按住右滚轮 + 左滚轮向下滚。",
+                                  "Manual: started from the App or firmware web page, up to 30 s. Choose Scroll-wheel gesture to also respond to holding the right wheel and scrolling the left wheel down."))
+                }
             }
 
             Section {
@@ -100,6 +130,13 @@ struct RearFogStrobeView: View {
 
             Section {
                 // 顶部圆环下方已有「待机 / 爆闪中」胶囊，这里不再重复状态行。
+                if configSupported {
+                    LabeledContent(L10n.t("触发方式", "Trigger"),
+                                   value: triggerMode == 1 ? L10n.t("滚轮手势", "Scroll-wheel gesture") : L10n.t("手动", "Manual"))
+                    if triggerMode == 1 {
+                        LabeledContent(L10n.t("手势次数", "Gesture count"), value: "\(gestureCount)")
+                    }
+                }
                 LabeledContent(L10n.t("间隔", "Interval"), value: "\(intervalMs) ms")
                 LabeledContent(L10n.t("发送 / 失败", "Sent / failed"),
                                value: "\(object["txOk"]?.intValue ?? 0) / \(object["txFail"]?.intValue ?? 0)")
@@ -196,6 +233,23 @@ struct RearFogStrobeView: View {
         if age < 2 { return L10n.t("刚刚", "now") }
         if age < 60 { return L10n.t("\(Int(age)) s 前", "\(Int(age)) s ago") }
         return L10n.t("\(Int(age / 60)) 分钟前", "\(Int(age / 60)) min ago")
+    }
+
+    private func setTrigger(_ value: Int) async {
+        guard !busy, value != triggerMode else { return }
+        busy = true
+        errorText = nil
+        Haptics.impact()
+        do {
+            let reply = try await environment.api.post(P4Route.rearFogStrobeConfig,
+                                                       query: [P4Param("trigger", String(value))])
+            environment.storeEndpoint(P4Route.rearFogStrobeStats, reply)
+            Haptics.success()
+        } catch {
+            errorText = AppEnvironment.friendly(error)
+            Haptics.error()
+        }
+        busy = false
     }
 
     private func start() async {
