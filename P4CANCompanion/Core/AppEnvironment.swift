@@ -580,8 +580,8 @@ final class AppEnvironment {
         let wantsChipTemp = includeMeta && chipTempSupported == true
         async let chipTempTask: P4JSON? = wantsChipTemp
             ? try? await currentClient.get(P4Route.systemChipTemp) : nil
-        // 胎压（baicyber tpms2）：feifan 固件才读；旧固件回 503 就记下不支持，不再请求。
-        let wantsGauge = includeMeta && feifanSupported == true && gaugeSupported != false
+        // 胎压（/api/feifan/gauge）：baicyber tpms2 与主线 sru1-all 起都有；旧固件回 404/503 就记下不支持，不再请求。
+        let wantsGauge = includeMeta && (feifanSupported == true || sruSupported == true) && gaugeSupported != false
         async let gaugeTask: P4JSON?? = wantsGauge ? await fetchOptional(P4Route.feifanGauge, using: currentClient) : nil
 
         let snapshot = await snapshotTask
@@ -1833,6 +1833,16 @@ final class AppEnvironment {
         "invalid timing": "时序参数无效",
         "invalid bus": "总线参数无效",
         "invalid enabled": "开关参数无效",
+        "park-required": "需要先在 P 档才能停用模块车控",
+        "nvs-open-failed": "设备存储打开失败，请重试",
+        "nvs-write-failed": "设备保存失败，请重试",
+        "invalid-ssid-or-password": "Wi-Fi 名称 1–32 个字符，密码最多 63 个",
+        "missing-ssid": "请填写 Wi-Fi 名称",
+        "sleepMin-must-be-1-120": "自动休眠分钟数需在 1–120 之间",
+        "invalid-bootOn": "「上电自动恢复」参数无效",
+        "invalid-sleepEn": "「自动休眠」参数无效",
+        "missing-enabled": "缺少开关参数",
+        "invalid-enabled": "开关参数无效",
         "settings not supplied": "没有提交任何设置",
         "no setting supplied": "没有提交任何设置",
         "restore not allowed for current state/profile": "当前状态/车型不允许恢复",
